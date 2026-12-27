@@ -1,0 +1,247 @@
+"""CorePrep: one local learner, standard library only."""
+import argparse, itertools, contextlib, json, os, re, sqlite3, time, webbrowser, secrets, threading
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+from questions import BANK,TYPES,SKILLS,MINUTES
+from review import config,inspect_audio,assess,nonempty,coach
+
+ROOT=Path(__file__).resolve().parent
+STATIC=ROOT/'static'
+VOICE_DATA=json.loads((ROOT/'voices.json').read_text(encoding='utf8'))
+VOICES={k:VOICE_DATA['speakers'][v] for k,v in VOICE_DATA['map'].items()}
+
+def mix_prompts(ids):
+    # Reorder prompts, never pair a recording with a different question.
+    # A resumed attempt uses the stored sequence, so replays stay the same.
+    order=[]
+    rng=secrets.SystemRandom()
+    previous=None
+    for _,group in itertools.groupby(ids,key=lambda k:BANK[k]['type']):
+        block=list(group)
+        if block[0] in VOICES:
+            while block:
+                choices=[k for k in block if VOICES[k]['accent']!=previous] or block
+                k=rng.choice(choices)
+                order.append(k)
+                previous=VOICES[k]['accent']
+                block.remove(k)
+        else:
+            order.extend(block)
+    return order
+
+if (ROOT/'.env').is_file():
+    for line in (ROOT/'.env').read_text(encoding='utf-8-sig').splitlines():
+        if line.strip() and not line.lstrip().startswith('#') and '=' in line:
+            key,val=line.strip().split('=',1)
+            if key.strip().startswith(('REVIEW_','STT_')):os.environ.setdefault(key.strip(),val.strip().strip('"').strip("'"))
+DATA=Path(os.getenv('COREPREP_DATA',Path.home()/'.coreprep'))
+def init():
+    DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with db() as c:
+        c.executescript("""CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS audio(id TEXT, q TEXT, wav BLOB, PRIMARY KEY(id,q));""")
+        c.execute('pragma secure_delete=on')
+        for (row,) in c.execute('select data from attempts').fetchall():
+            d=json.loads(row)
+            if d.get('job')=='running':
+                d['job']='error';store(c,d)
+@contextlib.contextmanager
+def db(write=False):
+    with contextlib.closing(sqlite3.connect(DATA/'practice.sqlite3',timeout=15)) as c:
+        if write:c.execute('BEGIN IMMEDIATE')
+        with c:yield c
+
+class Error(Exception):
+    def __init__(self,msg='Invalid request',status=400): self.status=status; self.msg=msg
+
+def store(c,d):
+    c.execute('insert or replace into attempts values(?,?)',(d['id'],json.dumps(d)))
+
+def read(c,id):
+    r=c.execute('select data from attempts where id=?',(id,)).fetchone()
+    if not r:raise Error('Attempt no longer exists.',404)
+    return json.loads(r[0])
+
+def summary(d):
+    s={k:d[k] for k in ('id','name','mode','form','skill','type','created','finished','elapsed','pos','timed','job')}
+    s.update(count=len(d['ids']),done=sum(nonempty(a) for a in d['answers'].values()))
+    if d['finished']:
+        for f in ('score','max'):s[f]=sum(r[f] or 0 for r in d['marks'].values())
+    return s
+
+def detail(d):
+    quiz=[]
+    for k in d['ids']:
+        q=BANK[k].copy()
+        if 'audio' in q:
+            q['clip']='/audio/'+k+'.mp3'
+            if d['finished'] and d.get('voice_edition')==2:
+                q.update(speaker=VOICES[k]['name'],accent=VOICES[k]['accent'])
+        if not d['finished']:
+            for field in ('ref','answer','audio'):q.pop(field,None)
+        quiz.append(q)
+    return dict(d,quiz=quiz)
+
+def new(opts):
+    mode=opts.get('mode');form=opts.get('form');skill=opts.get('skill');t=opts.get('type','')
+    if form not in (1,2) or mode not in ('mock','practice'):raise Error()
+    if mode=='mock':skill=None;t=''
+    elif skill not in range(4) or (t and (t not in TYPES or TYPES[t][0]!=skill)):raise Error()
+    name=f'Mock test {form:02}' if mode=='mock' else (TYPES[t][1] if t else SKILLS[skill]+' practice')
+    ids=[k for k,q in BANK.items() if k.startswith(str(form)) and (skill is None or skill==q['skill']) and (not t or t==q['type'])]
+    return dict(id=secrets.token_hex(12),name=name,mode=mode,form=form,skill=skill,type=t,ids=mix_prompts(ids),voice_edition=2,
+                timed=bool(mode=='mock' or opts.get('timed')),created=int(time.time()*1000),finished=0,
+                answers={},pos=0,played=[],elapsed=0,spent={},job='',ai={},rev=0)
+
+def validate(q,a):
+    t=q['type']
+    if q['skill']==0:raise Error()
+    if t in ('sw','em','ss','wd'):
+        if not isinstance(a,str) or len(a)>6000:raise Error()
+        return
+    if not isinstance(a,list):raise Error()
+    if t in ('rw','rb','lb'):
+        if len(a)!=len(q['answer']) or not all(isinstance(v,str) and len(v)<=80 for v in a):raise Error()
+    else:
+        n=len(q['text'].split()) if t=='hi' else len(q['options'])
+        if not all(type(i)==int and 0<=i<n for i in a) or len(set(a))!=len(a):raise Error()
+        if t=='ro' and len(a)!=n:raise Error()
+        if t in ('lc','rc','mw') and len(a)>1:raise Error()
+
+def mark(d):
+    d['finished']=int(time.time()*1000)
+    d['marks']={k:assess(BANK[k],d['answers'].get(k)) for k in d['ids']}
+
+def wav(c,id,k):
+    row=c.execute('select wav from audio where id=? and q=?',(id,k)).fetchone()
+    if not row:raise Error('Recording not found.',404)
+    return row[0]
+
+def run_job(id):
+    def update(k,patch):
+        with db(True) as c:
+            d=read(c,id)
+            if k:d['ai'].setdefault(k,{}).update(patch)
+            else:d.update(patch)
+            store(c,d)
+    def audio(k):
+        with db() as c:return wav(c,id,k)
+    try:
+        with db() as c:d=read(c,id)
+        coach(d['ids'],d['answers'],d['marks'],d['ai'],audio,update)
+        update(None,{'job':'done'})
+    except Exception:
+        update(None,{'job':'error'})
+
+def api(path,post,body):
+    def data():
+        p=json.loads(body or b'{}')
+        if not isinstance(p,dict):raise Error()
+        return p
+    with db(post) as c:
+        if path=='/api/home' and not post:
+            history=[summary(json.loads(r[0])) for r in c.execute('select data from attempts')]
+            types=[{'key':t,'skill':s,'name':n,'guide':g,'count':sum(k.startswith('1') and q['type']==t for k,q in BANK.items())} for t,(s,n,g) in TYPES.items()]
+            return dict(history=sorted(history,key=lambda a:a['finished'] or a['created'],reverse=True),types=types,
+                        skills=SKILLS,minutes=MINUTES,config=config())
+        if path=='/api/start' and post:
+            d=new(data());store(c,d);return detail(d)
+        match=re.fullmatch(r'/api/([0-9a-f]{24})(?:/(save|finish|delete|review|audio)(?:/([0-9a-z]+))?)?',path)
+        if not match:raise Error('Unknown request',404)
+        id,action,k=match.groups();d=read(c,id)
+        if not post:
+            if not action:return detail(d)
+            if action=='audio':return wav(c,id,k)
+            raise Error()
+        if action=='delete':
+            if d['job']=='running':raise Error('Wait for coaching to finish.')
+            c.execute('delete from audio where id=?',(id,))
+            c.execute('delete from attempts where id=?',(id,))
+            return {}
+        if action=='review':
+            if not d['finished'] or not config()['model'] or d['job'] in ('running','done'):raise Error('Review is unavailable.')
+            d['job']='running';store(c,d)
+            threading.Thread(target=run_job,args=(id,),daemon=True).start()
+            return detail(d)
+        if d['finished']:raise Error('Already submitted. Open Results to view this attempt.',409)
+        if action=='audio':
+            if k not in d['ids'] or BANK[k]['skill']!=0:raise Error()
+            if d['mode']=='mock' and k in d['answers']:raise Error('Your mock response is already saved.')
+            stats=inspect_audio(body)
+            c.execute('insert or replace into audio values(?,?,?)',(id,k,body))
+            d['answers'][k]=stats;store(c,d)
+            return stats
+        if action not in ('save','finish'):raise Error()
+        p=data()
+        if p.get('rev')!=d['rev']: raise Error('This attempt changed in another tab. Reload to continue.',409)
+        if p.get('pos') not in range(len(d['ids'])):raise Error()
+        for k,v in p.get('answers',{}).items():
+            if k not in d['ids']:raise Error()
+            validate(BANK[k],v);d['answers'][k]=v
+        d['pos']=p['pos']
+        for k,v in p.get('spent',{}).items():
+            if k not in d['ids'] or not isinstance(v,int) or not 0<=v<=31536000:raise Error()
+            d['spent'][k]=max(d['spent'].get(k,0),v)
+        d['elapsed']=sum(d['spent'].values())
+        d['played']=list(set(d['played']) | (set(p.get('played',[]))&set(d['ids'])))
+        d['rev']+=1
+        if action=='finish':mark(d)
+        store(c,d)
+        return detail(d) if d['finished'] else {'rev':d['rev']}
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def send(self,status,b,mime):
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(b)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Permissions-Policy','microphone=(self), camera=()')
+        self.send_header('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:")
+        self.end_headers();self.wfile.write(b)
+    def handle_request(self,post):
+        try:
+            host=self.headers.get('Host','')
+            if host not in (f'localhost:{self.server.server_port}',f'127.0.0.1:{self.server.server_port}'):raise Error('Use the local app address.',403)
+            path=urlsplit(self.path).path
+            if path.startswith('/api/'):
+                if post:
+                    if self.headers.get('X-CorePrep')!='1':raise Error('App request required.',403)
+                    if self.headers.get('Origin','http://'+host)!='http://'+host:raise Error('Invalid origin.',403)
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<=n<=1800000:raise Error('Response too large.',413)
+                result=api(path,post,self.rfile.read(n) if post else b'')
+                if isinstance(result,bytes):return self.send(200,result,'audio/wav')
+                return self.send(200,json.dumps(result).encode(),'application/json')
+            p=(STATIC/(path.lstrip('/') or 'index.html')).resolve()
+            if post or STATIC not in p.parents or not p.is_file():raise Error('Not found',404)
+            mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.mp3':'audio/mpeg','.wav':'audio/wav'}.get(p.suffix,'text/plain')
+            return self.send(200,p.read_bytes(),mime)
+        except Error as e:status,msg=e.status,e.msg
+        except (BrokenPipeError,ConnectionResetError):return
+        except (ValueError,TypeError,KeyError,AttributeError,EOFError):status,msg=400,'Invalid data. Check your response and try again.'
+        except Exception:status,msg=500,'Could not complete the request. Check local storage and try again.'
+        self.send(status,json.dumps(dict(error=msg)).encode(),'application/json')
+    def do_GET(self):self.handle_request(False)
+    def do_POST(self):self.handle_request(True)
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--port',type=int,default=8765)
+    parser.add_argument('--no-browser',action='store_true')
+    args=parser.parse_args()
+    init()
+    try:
+        server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
+    except OSError as exc:
+        parser.exit(1,f'Could not open port {args.port}. Close any other CorePrep window or run with --port 8766. {exc}\n')
+    url='http://127.0.0.1:'+str(server.server_port)
+    print('CorePrep is running at '+url+'\nKeep this window open. Press Ctrl+C to stop.',flush=True)
+    if not args.no_browser:threading.Timer(.45,webbrowser.open,args=(url,)).start()
+    try:server.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:server.server_close()
+if __name__=='__main__':main()

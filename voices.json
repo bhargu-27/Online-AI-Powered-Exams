@@ -1,0 +1,148 @@
+{
+  "speakers": [
+    {
+      "name": "Chelsey",
+      "voice_id": "69b871e5770542cba2312098d46f7718",
+      "locale": "en-CA",
+      "accent": "Canadian"
+    },
+    {
+      "name": "Callan",
+      "voice_id": "bd24de5f981543f1a03dfbee6d4db375",
+      "locale": "en-GB",
+      "accent": "British"
+    },
+    {
+      "name": "Lachie",
+      "voice_id": "f9a2c5a6b6be456a8ed59dac8a319f2a",
+      "locale": "en-AU",
+      "accent": "Australian"
+    },
+    {
+      "name": "Janet",
+      "voice_id": "4270665fc47f44aa989c093bb3dc2b99",
+      "locale": "en-US",
+      "accent": "American"
+    },
+    {
+      "name": "Tushar",
+      "voice_id": "8cbf663786c64ab689f5899956990789",
+      "locale": "en-IN",
+      "accent": "Indian"
+    },
+    {
+      "name": "Deirdre",
+      "voice_id": "84bc506c91674034aa1d32e22903f627",
+      "locale": "en-IE",
+      "accent": "Irish"
+    },
+    {
+      "name": "Gordon",
+      "voice_id": "0e9125f141ad4c94a79fbed1db8160ee",
+      "locale": "en-CA",
+      "accent": "Canadian"
+    },
+    {
+      "name": "Joanna",
+      "voice_id": "776f9d2ff401499a8f1f2bcb4ca46004",
+      "locale": "en-GB",
+      "accent": "British"
+    },
+    {
+      "name": "Keanu",
+      "voice_id": "80f988d41e454baa8d20e0e0ddfe050d",
+      "locale": "en-US",
+      "accent": "American"
+    },
+    {
+      "name": "Tarni",
+      "voice_id": "e0f19302aa394eea8090b45ba677fcbc",
+      "locale": "en-AU",
+      "accent": "Australian"
+    },
+    {
+      "name": "Calum",
+      "voice_id": "5ecd2f096aab4cacb3a7c922c2bcecc5",
+      "locale": "en-GB",
+      "accent": "Scottish"
+    },
+    {
+      "name": "Ananya",
+      "voice_id": "5223d565e3e94839931b53d3931ec931",
+      "locale": "en-IN",
+      "accent": "Indian"
+    }
+  ],
+  "map": {
+    "1rs1": 1,
+    "1rs2": 0,
+    "1rs3": 2,
+    "1rs4": 5,
+    "1rs5": 6,
+    "1rs6": 11,
+    "1rs7": 3,
+    "1rs8": 4,
+    "1rs9": 7,
+    "1rs10": 8,
+    "1rs11": 9,
+    "1rt1": 10,
+    "1rt2": 0,
+    "1rt3": 1,
+    "1as1": 5,
+    "1as2": 4,
+    "1as3": 6,
+    "1as4": 9,
+    "1as5": 8,
+    "1ss1": 0,
+    "1lm1": 1,
+    "1lm2": 9,
+    "1lb1": 6,
+    "1lb2": 7,
+    "1lb3": 11,
+    "1lc1": 2,
+    "1lc2": 3,
+    "1mw1": 10,
+    "1mw2": 5,
+    "1hi1": 8,
+    "1hi2": 4,
+    "1wd1": 7,
+    "1wd2": 2,
+    "1wd3": 0,
+    "1wd4": 1,
+    "2rs1": 5,
+    "2rs2": 6,
+    "2rs3": 9,
+    "2rs4": 4,
+    "2rs5": 7,
+    "2rs6": 10,
+    "2rs7": 3,
+    "2rs8": 1,
+    "2rs9": 11,
+    "2rs10": 2,
+    "2rs11": 0,
+    "2rt1": 8,
+    "2rt2": 9,
+    "2rt3": 4,
+    "2as1": 7,
+    "2as2": 2,
+    "2as3": 0,
+    "2as4": 1,
+    "2as5": 5,
+    "2ss1": 6,
+    "2lm1": 3,
+    "2lm2": 2,
+    "2lb1": 0,
+    "2lb2": 4,
+    "2lb3": 5,
+    "2lc1": 8,
+    "2lc2": 9,
+    "2mw1": 1,
+    "2mw2": 11,
+    "2hi1": 7,
+    "2hi2": 10,
+    "2wd1": 8,
+    "2wd2": 5,
+    "2wd3": 6,
+    "2wd4": 9
+  }
+}

@@ -1,0 +1,82 @@
+# CorePrep · PTE Core practice
+
+CorePrep is a local practice app for one learner. It includes two 62-question mock tests, four module tests per set and 19 focused drills per set. The mocks and drills share the same 124 original questions. For a fresh mock, save one entire set for later.
+
+## Voice update
+
+All 70 prompts now use HeyGen Voice. The app uses 12 speakers across seven English accents, mixed into ordinary practice and mock tests. Listen without advance speaker labels or an accent selector. For new attempts, the app shuffles audio prompts within each task type while keeping the task sequence intact. Each question retains its matching recording, wording and answer key. A replay or resumed attempt uses the same clip. The submitted review identifies the speaker and accent for new attempts.
+
+All prompts are bundled offline. Practising uses no additional HeyGen credits. Speaking answers remain separate from the prompt audio. No learner recordings were used to create the prompts.
+
+To upgrade, close the earlier server, extract this version into a fresh folder and use the new launcher. Your attempts and microphone recordings remain in the same local database under your home directory. If you configured a model in the previous version, copy your private .env file to the new folder. Old attempts retain their original order and answers and use the upgraded prompt audio.
+
+## Start on Windows
+
+1. Extract the ZIP or clone the repository. Open the folder containing app.py.
+2. Run **Start-CorePrep.bat**. The launcher looks for Python 3.9 or later. A current [Python 3 installer](https://www.python.org/downloads/) works if Python is missing.
+3. Keep the terminal window open. If your browser does not open, visit **http://127.0.0.1:8765/** in Chrome or Edge.
+4. Run **Device check**, play the stereo check tones and allow microphone access. Speak, stop and play back your test. This test clip is temporary.
+5. Stop the app with Ctrl+C in the terminal after saving your session.
+
+On macOS or Linux, open a terminal in the extracted folder and run `python3 app.py`. On Windows, `py -3 app.py` also works. If the port is busy, add `--port 8766`. The terminal prints the address. No pip packages, JavaScript build, account or network connection are required for ordinary practice. Opening the HTML file directly bypasses the server and will not work.
+
+## Take a test
+
+- **Practice by module** starts a full module. **Question types** starts a focused drill. Choose set 01 or 02 and whether to use a timer. Practice allows replays, new takes and backtracking. Use **End session** to review a partial attempt.
+- **Mock tests** offers two different forms. Mocks are timed and forward only. They allow a single play and take for each applicable item. Start prompts manually. Use the optional preparation countdown to open the microphone automatically, or start recording yourself. At the recording limit, the clip saves automatically. The timer advances to the next item or module when the applicable time runs out. No unscored introduction is included.
+- **Speaking** has 28 questions and 32 minutes. **Writing** has 3 and 28 minutes. **Reading** has 15 and 31 minutes. **Listening** has 16 and 29 minutes. The first two share a 60-minute allocation split into separate clocks. Individual limits are 10 minutes for a written summary, 9 minutes per email and 8 minutes for a spoken summary. Focused drills use practice time budgets. Timing is approximate.
+- **Writing** shows a live word count. Aim for 25–50 words in a written summary, 20–30 words in a listening summary and 80–120 words in an email. The email prompt target differs from the wider 50–120 full-credit form band in Pearson's scoring guide.
+- **Speaking** supports recording, playback and WAV download after submission. If a microphone is unavailable, import a short browser-decodable audio file within the same time limit. Headphones help prevent feedback. Microphone permissions are managed by the browser and operating system.
+- **Save & exit** stops active recording, writes progress and pauses the attempt. Return through **Results**. Keep a single tab open per attempt. Wait for “Saved locally” before leaving, especially after typing or recording.
+- **Submit & review** locks answers. Expand each row to see your answer, reference material, prompt transcripts and feedback. A follow-up drill can open the other set. Delete attempts in **Results** using the trash icon.
+
+## How to read feedback
+
+Answer-key tasks receive raw practice points. Multiple selections and highlighted words lose a point per incorrect selection, with a floor of zero. Reordering rewards correct adjacent pairs. Dictation counts correct words with repeat counts capped at the reference count. Unanswered key-based tasks earn zero. For learning purposes, dictation ignores punctuation and capitalization and checks order separately.
+
+Free responses are separate from these points. Offline checks include writing length, basic format, repeated source phrases, recording duration and sound level. Use the sample answers and chart notes to assess content. The sound detector does not measure pronunciation. Model coaching is optional. This is independent practice with synthesized voices, simulated timing and original material. It does not provide official PTE scores or CLB predictions.
+
+## Optional model review
+
+The Python backend can call a local or hosted Chat Completions compatible service. Model weights, subscriptions and API keys are not included. Existing submitted attempts can be reviewed after configuration. Confirm the destination before sending any private answers. Hosted services may charge per request.
+
+### OpenAI setup
+
+Copy `.env.example` to `.env` beside `app.py`. On Windows, run `copy .env.example .env` and then `notepad .env` in Command Prompt. On macOS or Linux, run `cp .env.example .env` and open the copy in a text editor. If you already have a private configuration, edit it directly.
+
+Paste your [OpenAI API key](https://platform.openai.com/api-keys) after `REVIEW_API_KEY=` in the private copy only. The template selects `gpt-5.4-mini` for feedback and `gpt-transcribe` for speaking recordings. Clear `STT_MODEL` for text-only feedback. Restart the app, open a submitted attempt under **Results**, then select **Run review** and confirm. API charges may apply. Leave the key blank for offline practice.
+
+### Other providers
+
+1. Run your model server, or choose a trusted provider. Copy `.env.example` to a file named `.env` beside `app.py`. In Windows Command Prompt use `copy .env.example .env`, then `notepad .env`. Do not use an extra .txt extension.
+2. Set the base URL including any API prefix, the exact model name served at that address and any required key. The app appends `/chat/completions`. Use HTTPS for a remote provider. Plain HTTP is supported for loopback addresses. Example for a local server, replacing the model name with the ID that server exposes.
+
+       REVIEW_BASE_URL=http://127.0.0.1:1234/v1
+       REVIEW_MODEL=your-loaded-model-id
+       REVIEW_API_KEY=
+
+3. To include speaking content, configure a service that accepts multipart WAV uploads at `/audio/transcriptions` and returns a JSON object with a text field. For example, if you have a compatible speech server on port 8000, set the following fields.
+
+       STT_BASE_URL=http://127.0.0.1:8000/v1
+       STT_MODEL=your-transcription-model-id
+       STT_API_KEY=
+
+   A blank STT_MODEL disables transcription. A blank STT_BASE_URL uses REVIEW_BASE_URL. A separate endpoint needs its own key if required. The review key is reused only for identical base URLs. Environment variables override file values.
+4. Restart CorePrep and check the gear menu. Open **Results**, review a submitted attempt, choose **Run review** and confirm. This is the only action that starts model requests. Only non-quiet recordings go to the configured transcription service. The text model receives their transcripts and relevant prompts, answers and keys for written or missed responses. Correct key-based answers and skipped questions are excluded. The model receives no raw audio through the chat endpoint. Speech feedback concerns content, not pronunciation or fluency.
+5. Keep the server open while the background job runs. Feedback is saved per response, in batches of up to four. A full test can involve many provider requests. If the service fails, check both servers and keys, restart if needed, then retry from the report. Previously saved coaching is retained. Your saved results remain available if the model is offline.
+
+The adapter in **review.py** expects a chat completion whose message content is a JSON object mapping question IDs to feedback strings. To use a different protocol, adapt the model_review and transcribe functions. Treat AI comments as suggestions and check them against the task.
+
+## Local data and maintenance
+
+The app binds to 127.0.0.1. It has no login, so use a private computer. The local SQLite file is **%USERPROFILE%\\.coreprep\\practice.sqlite3** on Windows or **~/.coreprep/practice.sqlite3** on macOS and Linux. It contains answers, mono 16 kHz WAV clips, transcripts and results. It is not encrypted by the app. Stop CorePrep before backing it up. Deleting the extracted app folder does not erase this database. Protect the database and .env file. Local deletion cannot remove copies already shared with a model provider.
+
+- **app.py** serves the API, stores attempts and runs model jobs. **questions.py** defines both forms and grading references. Keep existing question IDs stable for saved attempts.
+- **static/** contains the browser UI, font, artwork and 70 offline MP3 prompts. The prompts were synthesized with HeyGen Voice 1. The speaker assignments in voices.json are used in the submitted review. Inter is bundled under the SIL Open Font License in static/Inter-LICENSE.txt.
+- Run `python -m unittest -v` from the project root for isolated backend checks. These use temporary storage and simulated model providers. No real credentials are needed.
+
+## Format references
+
+[Pearson Speaking and Writing](https://www.pearsonpte.com/pte-core/test-format/speaking-writing/) · [Reading](https://www.pearsonpte.com/pte-core/test-format/reading/) · [Listening](https://www.pearsonpte.com/pte-core/test-format/listening/) · [2026 score guide](https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/PTE-Core-Score-Guide-2026.pdf)
+
+CorePrep is independent of Pearson. All practice items are original.
