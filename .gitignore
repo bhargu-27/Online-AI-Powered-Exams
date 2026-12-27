@@ -1,0 +1,36 @@
+# Local credentials and machine-specific model configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Attempts, learner recordings and exports
+.coreprep/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+recordings/
+attempts/
+exports/
+*.wav
+!static/device-check.wav
+*.m4a
+*.ogg
+*.webm
+*.mp3
+!static/audio/*.mp3
+
+# Local development and archives
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+*.zip
+.DS_Store
+Thumbs.db
