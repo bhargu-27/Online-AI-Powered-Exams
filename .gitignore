@@ -34,3 +34,5 @@ venv/
 *.zip
 .DS_Store
 Thumbs.db
+chatgpt-session.json
+.session-*

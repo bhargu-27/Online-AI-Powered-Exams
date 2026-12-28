@@ -148,7 +148,7 @@ class CorePrepTests(unittest.TestCase):
             send.side_effect=[io.BytesIO(b'{"text":"Hello"}'),io.BytesIO(json.dumps(
                 {'choices':[{'message':{'content':'{"q":"Good greeting"}'}}]}).encode())]
             self.assertEqual(review.transcribe(wav()),'Hello')
-            self.assertEqual(review.model_review([{'id':'q'}]),{'q':'Good greeting'})
+            self.assertEqual(dict(review.model_review([{'id':'q'}],'')),{'q':{'feedback':'Good greeting'}})
             audio,chat=[c.args[0] for c in send.call_args_list]
             for req in (audio,chat):
                 self.assertEqual(req.get_header('Authorization'),'Bearer test-only')

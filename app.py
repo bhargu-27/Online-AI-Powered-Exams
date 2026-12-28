@@ -2,7 +2,8 @@
 import argparse, itertools, contextlib, json, os, re, sqlite3, time, webbrowser, secrets, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qsl
+import plan, assessment
 from questions import BANK,TYPES,SKILLS,MINUTES
 from review import config,inspect_audio,assess,nonempty,coach
 
@@ -37,6 +38,7 @@ if (ROOT/'.env').is_file():
             if key.strip().startswith(('REVIEW_','STT_')):os.environ.setdefault(key.strip(),val.strip().strip('"').strip("'"))
 DATA=Path(os.getenv('COREPREP_DATA',Path.home()/'.coreprep'))
 def init():
+    plan.ROOT=DATA
     DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
     with db() as c:
         c.executescript("""CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,data TEXT NOT NULL);
@@ -68,9 +70,16 @@ def summary(d):
     s.update(count=len(d['ids']),done=sum(nonempty(a) for a in d['answers'].values()))
     if d['finished']:
         for f in ('score','max'):s[f]=sum(r[f] or 0 for r in d['marks'].values())
+    readings=[a['metrics'] for k,a in d['ai'].items() if BANK[k]['type']=='ra' and 'metrics' in a]
+    if readings:
+        s['reading']=[sum(m['content'] for m in readings),sum(m['maximum'] for m in readings),len(readings)]
     return s
 
 def detail(d):
+    if d['finished']:
+        for k in d['ids']:
+            if BANK[k]['type'] in assessment.BANDS:
+                d['marks'][k]=assess(BANK[k],d['answers'].get(k))
     quiz=[]
     for k in d['ids']:
         q=BANK[k].copy()
@@ -118,7 +127,7 @@ def wav(c,id,k):
     if not row:raise Error('Recording not found.',404)
     return row[0]
 
-def run_job(id):
+def run_job(id, single=None, client="", local_only=False):
     def update(k,patch):
         with db(True) as c:
             d=read(c,id)
@@ -128,11 +137,14 @@ def run_job(id):
     def audio(k):
         with db() as c:return wav(c,id,k)
     try:
-        with db() as c:d=read(c,id)
-        coach(d['ids'],d['answers'],d['marks'],d['ai'],audio,update)
-        update(None,{'job':'done'})
-    except Exception:
-        update(None,{'job':'error'})
+        with db(True) as c:d=read(c,id)
+        keys=[single] if single else d['ids']
+        marks=d.get('marks') or {k:assess(BANK[k],d['answers'].get(k)) for k in keys}
+        coach(keys,d['answers'],marks,d['ai'],audio,update,client,local_only)
+        update(None,{'job':'' if single or local_only else 'done','jobError':''})
+    except Exception as e:
+        update(None,{'job':'error','jobError':str(e) if isinstance(e,plan.Problem) else
+                     'Review interrupted. Check your provider and retry. Saved feedback is retained.'})
 
 def api(path,post,body):
     def data():
@@ -160,14 +172,26 @@ def api(path,post,body):
             c.execute('delete from attempts where id=?',(id,))
             return {}
         if action=='review':
-            if not d['finished'] or not config()['model'] or d['job'] in ('running','done'):raise Error('Review is unavailable.')
-            d['job']='running';store(c,d)
-            threading.Thread(target=run_job,args=(id,),daemon=True).start()
+            p=data()
+            local=p.get('local') is True
+            client=plan.current()
+            if d['job']=='running':raise Error('Review in progress.')
+            if not d['finished'] and (d['mode']!='practice' or not k):raise Error('Submit first.')
+            if k and (k not in d['ids'] or BANK[k]['skill']!=0 or not d['answers'].get(k) or d['answers'][k]['quiet']):
+                raise Error('Choose a saved recording with audible speech.')
+            if local and not assessment.available():raise Error('Run Setup-Feedback.bat and restart.')
+            if not local and (not config()['model'] or p.get('account','')!=client or (k and not client)):
+                raise Error('Check your review settings and reload.')
+            d.update(job='running',jobError='')
+            store(c,d)
+            threading.Thread(target=run_job,args=(id,k,client,local),daemon=True).start()
             return detail(d)
         if d['finished']:raise Error('Already submitted. Open Results to view this attempt.',409)
         if action=='audio':
             if k not in d['ids'] or BANK[k]['skill']!=0:raise Error()
             if d['mode']=='mock' and k in d['answers']:raise Error('Your mock response is already saved.')
+            if d['job']=='running':raise Error('Wait for feedback before replacing a recording.')
+            d['ai'].pop(k,None)
             stats=inspect_audio(body)
             c.execute('insert or replace into audio values(?,?,?)',(id,k,body))
             d['answers'][k]=stats;store(c,d)
@@ -207,19 +231,38 @@ class Handler(BaseHTTPRequestHandler):
             host=self.headers.get('Host','')
             if host not in (f'localhost:{self.server.server_port}',f'127.0.0.1:{self.server.server_port}'):raise Error('Use the local app address.',403)
             path=urlsplit(self.path).path
+            if path=='/auth/callback' and not post and host.startswith('127.0.0.1:'):
+                try:
+                    first=plan.complete(dict(parse_qsl(urlsplit(self.path).query)))
+                    result='welcome' if first else 'connected'
+                except Exception:
+                    result='failed'
+                self.send_response(303)
+                self.send_header('Location','/#'+result)
+                self.send_header('Referrer-Policy','no-referrer')
+                self.send_header('Cache-Control','no-store')
+                self.end_headers()
+                return
             if path.startswith('/api/'):
                 if post:
                     if self.headers.get('X-CorePrep')!='1':raise Error('App request required.',403)
                     if self.headers.get('Origin','http://'+host)!='http://'+host:raise Error('Invalid origin.',403)
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<=n<=1800000:raise Error('Response too large.',413)
-                result=api(path,post,self.rfile.read(n) if post else b'')
+                body=self.rfile.read(n) if post else b''
+                if post and path=='/api/connect':
+                    result={'url':plan.begin(self.server.server_port,json.loads(body).get('account',''))}
+                elif post and path=='/api/disconnect':
+                    result={'revoked':plan.disconnect()}
+                else:
+                    result=api(path,post,body)
                 if isinstance(result,bytes):return self.send(200,result,'audio/wav')
                 return self.send(200,json.dumps(result).encode(),'application/json')
             p=(STATIC/(path.lstrip('/') or 'index.html')).resolve()
             if post or STATIC not in p.parents or not p.is_file():raise Error('Not found',404)
             mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.mp3':'audio/mpeg','.wav':'audio/wav'}.get(p.suffix,'text/plain')
             return self.send(200,p.read_bytes(),mime)
+        except plan.Problem as e:status,msg=400,str(e)
         except Error as e:status,msg=e.status,e.msg
         except (BrokenPipeError,ConnectionResetError):return
         except (ValueError,TypeError,KeyError,AttributeError,EOFError):status,msg=400,'Invalid data. Check your response and try again.'

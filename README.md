@@ -2,6 +2,35 @@
 
 CorePrep is a local practice app for one learner. It includes two 62-question mock tests, four module tests per set and 19 focused drills per set. The mocks and drills share the same 124 original questions. For a fresh mock, save one entire set for later.
 
+## Get feedback on a saved Read Aloud attempt
+
+1. Close the old CorePrep server. Update the repository or extract a fresh copy. Use the same computer and operating-system account to retain your attempts.
+2. For feedback, use 64-bit Python 3.11 or 3.12. On Windows run **Setup-Feedback.bat** once. It creates a virtual environment, installs the optional packages and downloads the English Whisper base model. Allow internet access for setup.
+3. Run **Start-CorePrep.bat**. Under **Results**, open your submitted attempt and select **Check recordings locally**. Expand each question to see the transcript and analysis. In practice, use **Check locally** after saving a recording. Timed mock reviews unlock after submission.
+4. For optional AI coaching, open **Settings → Continue with ChatGPT**. Authorize plan use in the browser if eligible. Return to **Results**, open the attempt and choose **Run review**. During practice use **Get instant feedback** and confirm. Keep the server open. Your first transcription can take longer while Whisper loads.
+
+On macOS or Linux run these commands from the app folder.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-feedback.txt
+.venv/bin/python -c 'import assessment; assessment.load()'
+./start.sh
+```
+
+ChatGPT plan review uses [OpenAI's public-client flow](https://developers.openai.com/siwc/token-sharing-open-source) with the first listed model on the account. Only prompts, responses, transcripts and relevant keys go to the model. Plan usage consumes shared limits or enabled credits. [Manage usage](https://chatgpt.com/settings/usage). No API key is needed for this option. Signing out restores any separately configured provider. Always check the confirmation before reviewing.
+
+Sign-in data is stored separately in `~/.coreprep/chatgpt-session.json` under your OS user account. Protect this directory and exclude it from shared backups. Sign out in Settings to clear the active tokens and request revocation. Saved account labels and registrations remain for reconnection. Use a single server and a private computer. Official scores entered in Results stay in browser storage and can be cleared there.
+
+### What the assessment measures
+
+The rules and coaching prompt live in `assessment.py`. Objective marking remains in `review.py`. The reference is the [2026 PTE Core Score Guide](https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/PTE-Core-Score-Guide-2026.pdf), pages 24–40. This is an independent practice rubric. It has no calibration against Pearson's internal scoring system.
+
+- Read Aloud estimates content from passage length minus minimum word insertions, omissions and substitutions. Common numbers and capitalization are normalized. Repeat Sentence estimates a 0–3 content band using an ordered word alignment, ignoring opening and closing extras and common fillers. One matched word below half is treated as negligible overlap. Always compare the transcript with playback before treating a mismatch as an error.
+- Speaking pace uses recognized words between the first and last word timestamps. Gaps at least 0.6 seconds long, repetitions and uncertain words are listening aids. The gap threshold is a practice heuristic. Whisper can omit hesitations. Pronunciation, rhythm and oral fluency require listening and are left unscored.
+- AI estimates content for image descriptions, appropriacy for situations and vocabulary for short answers. Writing uses local form checks plus task-specific AI estimates. Full word-count bands are 25–50 for written summaries, 20–30 for spoken summaries and 50–120 for email. The email practice target starts at 80 to encourage development. Word counts and formatting checks are approximate.
+- Results show the last five analyzed Read Aloud sessions. Compare like tasks and listen back before drawing conclusions. [Official CLB cutoffs](https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation/eligibility/language-results.html) are shown for comparison with official results only.
+
 ## Voice update
 
 All 70 prompts now use HeyGen Voice. The app uses 12 speakers across seven English accents, mixed into ordinary practice and mock tests. Listen without advance speaker labels or an accent selector. For new attempts, the app shuffles audio prompts within each task type while keeping the task sequence intact. Each question retains its matching recording, wording and answer key. A replay or resumed attempt uses the same clip. The submitted review identifies the speaker and accent for new attempts.
@@ -36,11 +65,11 @@ Answer-key tasks receive raw practice points. Multiple selections and highlighte
 
 Free responses are separate from these points. Offline checks include writing length, basic format, repeated source phrases, recording duration and sound level. Use the sample answers and chart notes to assess content. The sound detector does not measure pronunciation. Model coaching is optional. This is independent practice with synthesized voices, simulated timing and original material. It does not provide official PTE scores or CLB predictions.
 
-## Optional model review
+## Alternative setup with your own API or local server
 
 The Python backend can call a local or hosted Chat Completions compatible service. Model weights, subscriptions and API keys are not included. Existing submitted attempts can be reviewed after configuration. Confirm the destination before sending any private answers. Hosted services may charge per request.
 
-### OpenAI setup
+### Separately billed OpenAI API
 
 Copy `.env.example` to `.env` beside `app.py`. On Windows, run `copy .env.example .env` and then `notepad .env` in Command Prompt. On macOS or Linux, run `cp .env.example .env` and open the copy in a text editor. If you already have a private configuration, edit it directly.
 
@@ -65,11 +94,11 @@ Paste your [OpenAI API key](https://platform.openai.com/api-keys) after `REVIEW_
 4. Restart CorePrep and check the gear menu. Open **Results**, review a submitted attempt, choose **Run review** and confirm. This is the only action that starts model requests. Only non-quiet recordings go to the configured transcription service. The text model receives their transcripts and relevant prompts, answers and keys for written or missed responses. Correct key-based answers and skipped questions are excluded. The model receives no raw audio through the chat endpoint. Speech feedback concerns content, not pronunciation or fluency.
 5. Keep the server open while the background job runs. Feedback is saved per response, in batches of up to four. A full test can involve many provider requests. If the service fails, check both servers and keys, restart if needed, then retry from the report. Previously saved coaching is retained. Your saved results remain available if the model is offline.
 
-The adapter in **review.py** expects a chat completion whose message content is a JSON object mapping question IDs to feedback strings. To use a different protocol, adapt the model_review and transcribe functions. Treat AI comments as suggestions and check them against the task.
+The adapter in **review.py** expects a chat completion whose message content is a JSON object mapping question IDs to feedback and trait objects (legacy feedback strings also work). To use a different protocol, adapt the model_review and transcribe functions. Treat AI comments as suggestions and check them against the task.
 
 ## Local data and maintenance
 
-The app binds to 127.0.0.1. It has no login, so use a private computer. The local SQLite file is **%USERPROFILE%\\.coreprep\\practice.sqlite3** on Windows or **~/.coreprep/practice.sqlite3** on macOS and Linux. It contains answers, mono 16 kHz WAV clips, transcripts and results. It is not encrypted by the app. Stop CorePrep before backing it up. Deleting the extracted app folder does not erase this database. Protect the database and .env file. Local deletion cannot remove copies already shared with a model provider.
+The app binds to 127.0.0.1. The local exam database has no access controls within the app, so use a private computer. The local SQLite file is **%USERPROFILE%\\.coreprep\\practice.sqlite3** on Windows or **~/.coreprep/practice.sqlite3** on macOS and Linux. It contains answers, mono 16 kHz WAV clips, transcripts and results. It is not encrypted by the app. Stop CorePrep before backing it up. Deleting the extracted app folder does not erase this database. Protect the database and .env file. Local deletion cannot remove copies already shared with a model provider.
 
 - **app.py** serves the API, stores attempts and runs model jobs. **questions.py** defines both forms and grading references. Keep existing question IDs stable for saved attempts.
 - **static/** contains the browser UI, font, artwork and 70 offline MP3 prompts. The prompts were synthesized with HeyGen Voice 1. The speaker assignments in voices.json are used in the submitted review. Inter is bundled under the SIL Open Font License in static/Inter-LICENSE.txt.

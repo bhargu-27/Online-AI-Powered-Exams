@@ -54,7 +54,8 @@ function settings(){
  const c=home.config
  openDialog(body('Settings',`<div><h3>Practice preferences</h3><p class="muted small">Full mock tests always use a timer and one play per prompt.</p></div>
  <label class="check"><input type="checkbox" id="timedDefault" ${localStorage.timed==='1'?'checked':''}>Use a timer by default in module practice</label>
- <div><h3>Review model</h3><p class="muted small">${c.model?esc(c.model)+' on '+esc(c.host):'Local checks only. To add coaching, configure the model in your .env file and restart CorePrep.'}</p></div>
+ ${planOptions()}
+ <div><h3>Review model</h3><p class="muted small">${c.model?esc(c.model)+' on '+esc(c.host):'Local checks only. Connect ChatGPT above or use an optional API key in .env.'}</p></div>
  <div class="callout">${c.speech?'Speech transcription via '+esc(c.speechHost)+'. ':'Speaking responses include playback and local sound checks. '}Writing and recordings stay on this computer unless you explicitly run a configured model review.</div>
  <p class="small muted">Remove individual attempts and their recordings from Results. This practice tool has no official Pearson scoring or affiliation.</p>
  <div class="actions">${btn('prefs','Save settings')}</div>`))
@@ -86,7 +87,7 @@ function mocks(){
 }
 function history(){
  const items=home.history
- page.innerHTML=`<div class="pagehead"><h1>Results</h1><p class="muted">Resume a test or review your saved answers and recordings.</p></div>${items.length?`<div class="list">${items.map(a=>historyRow(a)).join('')}</div>`:`<div class="panel empty">${tile(4,'result')}<h2 style="margin-top:18px">Your attempts will appear here</h2><p class="muted">Start a practice set or a mock test to save your first attempt.</p>${btn('practice','Explore practice')}</div>`}${footer}`
+ page.innerHTML=`<div class="pagehead"><h1>Results</h1><p class="muted">Resume a test or review your saved answers and recordings.</p></div>${progress()}<h2 class="section heading">Attempts</h2>${items.length?`<div class="list">${items.map(a=>historyRow(a)).join('')}</div>`:`<div class="panel empty">${tile(4,'result')}<h2 style="margin-top:18px">Your attempts will appear here</h2><p class="muted">Start a practice set or a mock test to save your first attempt.</p>${btn('practice','Explore practice')}</div>`}${footer}`
 }
 async function show(where){
  clearInterval(poll);view=where;active=false;page.className='';nav()
@@ -171,7 +172,7 @@ function tick(){
 }
 function launch(data){
  D=data;active=true;queue=Promise.resolve();page.className='quiz';nav()
- renderQuestion();clearInterval(interval);interval=setInterval(tick,300)
+ renderQuestion();clearInterval(interval);interval=setInterval(tick,300);if(D.job==="running")watchFeedback()
 }
 function chart(q){
  const c=q.chart
@@ -199,7 +200,7 @@ function wordCount(){
 }
 function questionHtml(q){
  const a=D.answers[q.id],t=q.type
- if(q.limit)return `${source(q)}<div class="row"><h3>Your recording</h3>${q.prep&&!a?btn('prep',icon('clock')+'Prepare for '+q.prep+'s','link','id="prep"'):''}</div>${recorder(q)}`
+ if(q.limit)return `${source(q)}<div class="row"><h3>Your recording</h3>${q.prep&&!a?btn('prep',icon('clock')+'Prepare for '+q.prep+'s','link','id="prep"'):''}</div>${recorder(q)}${D.mode==="practice"?feedback(q,true):""}`
  if(['sw','em','ss','wd'].includes(t))return `${source(q)}<div><textarea spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" maxlength="6000" id="writing" aria-label="Your response" class="${t==='wd'?'short':''}" placeholder="${t==='em'?'Write your email here…':t==='wd'?'Type the sentence you heard…':'Write your summary here…'}">${esc(a)}</textarea><div class="row counter small"><span id="count"></span><span class="muted">${q.low?'Target '+q.low+'–'+q.high+' words':''}</span></div></div>`
  if(t==='hi')return `<div class="source">${q.text.split(' ').map((word,i)=>btn('hi:'+i,esc(word),'hi '+(a?.includes(i)?'selected':''),`aria-pressed="${!!a?.includes(i)}"`)).join(' ')}</div>`
  if(t==='ro'){
@@ -351,7 +352,7 @@ async function record(){
 let pendingClip=null
 async function storeAudio(blob){
  const k=question().id
- const upload=async()=>{D.answers[k]=await api(D.id+'/audio/'+k,blob);setStatus('Saved locally');renderQuestion(false);pendingClip=null}
+ const upload=async()=>{D.answers[k]=await api(D.id+'/audio/'+k,blob);delete D.ai[k];D.jobError='';setStatus('Saved locally');renderQuestion(false);pendingClip=null}
  pendingClip=upload;setStatus('Saving recording…');await upload()
 }
 async function importAudio(file){
@@ -391,15 +392,99 @@ function reviewItem(q,i){
  ${q.limit&&a?`<div><div class="sub">Your recording</div><audio controls preload="none" src="${audioUrl(q.id)}"></audio><a class="small" href="${audioUrl(q.id)}" download="${q.id}.wav">Save WAV</a></div>`:group('Your response',explain(q,a))}
  ${ai?.transcript?group('Automatic transcript · may contain errors',ai.transcript):''}
  ${q.ref?(q.ref!==q.text&&q.ref!==q.audio?group(q.type==='di'?'Key features':'Sample response',q.ref):''):group('Answer key',explain(q,q.answer))}
- ${m.tip?`<div class="callout">${esc(m.tip)}</div>`:''}${ai?.feedback?`<div class="callout green"><b>Model feedback</b><p>${esc(ai.feedback)}</p></div>`:''}
+ ${feedback(q)}${m.tip?`<div class="callout">${esc(m.tip)}</div>`:''}${ai?.feedback?`<div class="callout green"><b>Model feedback</b><p>${esc(ai.feedback)}</p></div>`:''}
  </div></details>`
+}
+const usage='<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a>'
+const account=()=>home.config.plan.accounts.find(a=>a.active)
+function setupHint(){
+ return '<p class="callout">Close CorePrep, run <b>Setup-Feedback.bat</b> once, then restart. On Mac or Linux, follow the feedback steps in README.md.</p>'
+}
+function planOptions(){
+ const {plan,local}=home.config
+ return `<div><h3>Use your ChatGPT plan</h3><p class="muted small">Eligible reviews use your shared allowance or enabled credits. Your recordings stay here. Only text goes to ChatGPT.</p></div>
+ ${!local||!plan.ready?setupHint():''}
+ ${plan.connected?`<p>Using ChatGPT plan · ${esc(account().label)} · ${usage}</p>${btn('disconnect','Sign out','btn ghost')}`:plan.ready?`
+ ${plan.accounts.map((a,i)=>btn('connect:'+i,'Reconnect '+esc(a.label),'btn ghost')).join('')}
+ ${btn('connect','Continue with ChatGPT','btn connect')}` : ''}
+ <small>${local?'Local Whisper installed · English':'Local transcription unavailable'}</small>`
+}
+function feedback(q,practice=false){
+ const a=D.answers[q.id], ai=D.ai[q.id], m=ai?.metrics, c=home.config
+ const form=D.marks?.[q.id]?.form
+ const row=(name,score,reason)=>`<div class="trait"><strong>${esc(name)} · ${esc(score)}</strong><p>${esc(reason)}</p></div>`
+ let html=''
+ if(form!==undefined)html+=row('Form',form+'/2',form===0?'Outside the accepted length or format. Revise before scoring other traits.':'Estimated from word count and formatting.')
+ if(m){
+  const edits=m.edits?.map(([kind,ref,said])=>kind==='match'?esc(ref):
+    `<mark>${kind==='missing'?'Missing '+esc(ref):kind==='added'?'Extra '+esc(said):esc(ref)+' → '+esc(said)}</mark>`).join(' ')
+  html+=`<div class="speechReport"><h3>Recording analysis</h3>
+  ${edits?`<b>Estimated content · ${m.content}/${m.maximum}</b><p class="small">${m.errors} word differences · Expected → heard</p><p class="diff">${edits}</p>`:''}
+  ${q.type!=='as'?`<b>${m.wpm} words/min · ${m.gaps.length} gaps of 0.6s or more</b>
+  <p>${m.gaps.map(([at,d])=>'At '+at+'s ('+d+'s)').join(' · ')||'No long gaps detected between words.'}</p>
+  ${m.repeated.length?`<p>Possible repeats · ${esc(m.repeated.join(', '))}</p>`:''}
+  <p><b>Listen back</b> · Check word endings and stress. Do pauses fall between ideas? ${m.replay.length?'Double-check '+esc(m.replay.join(', '))+'. The transcript is uncertain here.':''}</p>`:''}
+  <small>Whisper can miss or change words. Timing is approximate. Pronunciation and fluency need listening review.</small></div>`
+ }
+ if(practice&&ai?.transcript)html+=row('Transcript','Whisper',ai.transcript)
+ if(ai?.traits)for(const [name,[n,cap,reason]] of Object.entries(ai.traits))html+=row(name+' estimate',n+'/'+cap,reason)
+ if(ai?.gated)html+='<p>Estimated task result · 0. Check content and form first.</p>'
+ if(practice&&ai?.feedback)html+=row('Coaching','ChatGPT',ai.feedback)
+ if(a&&!a.quiet&&q.limit&&(!m||(c.plan.connected&&!ai?.feedback))){
+   if(D.job==='running')html+='<p role="status">Reviewing… The first transcription can take a minute.</p>'
+   else if(!c.local)html+=practice?setupHint():''
+   else html+=`<div class="actions">${!m?btn('local:'+q.id,'Check locally','btn light'):''}${c.plan.connected&&!ai?.feedback?btn('single:'+q.id,'Get instant feedback'):''}</div>`
+ }
+ if(practice&&D.job==='error')html+='<p class="callout warn">'+esc(D.jobError)+'</p>'
+ return html
 }
 function coachBox(){
  const c=home.config
- const eligible=D.quiz.filter(q=>{let m=D.marks[q.id];return m.attempted&&(q.limit?c.speech&&!m.quiet:!m.max||m.score<m.max)}).length
+ const clips=D.quiz.filter(q=>q.limit&&D.answers[q.id]&&!D.answers[q.id].quiet)
+ const pending=clips.some(q=>!D.ai[q.id]?.metrics)
+ const eligible=D.quiz.some(q=>{const m=D.marks[q.id];return !D.ai[q.id]?.feedback&&m.attempted&&(q.limit?c.speech&&!m.quiet:!m.max||m.score<m.max)})
  const checked=Object.values(D.ai).filter(x=>x.feedback).length
- const msg=D.job==='running'?'Reviewing responses… '+checked+' completed. You can leave this page.':D.job==='done'?'Coaching added to '+checked+' responses. Open the questions below.':D.job==='error'?'Review interrupted. Verify the provider URL, model names and credentials. Saved results are intact.':!c.model?'Local checks are complete. Connect a model in Settings for more detailed feedback.':!eligible?'No eligible responses for the configured model.':eligible+' responses are ready for review. The model reviews writing, missed questions'+(c.speech?' and speech transcripts.':'. Enable transcription for speech feedback.')
- return `<div class="panel row"><div><h3 class="line">${icon('spark')}Review & feedback</h3><p class="small muted">${msg}</p></div>${!c.model?round('settings','gear','Settings'):eligible&&(!D.job||D.job==='error')?btn('coach',D.job?'Retry':'Run review','btn light'):''}</div>`
+ const running=D.job==='running'
+ const msg=running?'Review in progress. Keep the local server open.':D.job==='error'?esc(D.jobError||'Review interrupted. Try again.'):checked?checked+' responses have coaching. Expand each question below.':clips.length&&!pending?'Speech checks saved. Expand the recordings below.':c.plan.connected?'Choose a review option.':c.model?'Review with your configured provider.':'Check speech locally or connect ChatGPT for coaching.'
+ return `<div class="panel pile"><h3 class="line">${icon('spark')}Review & feedback</h3><p role="status">${msg}</p>
+ ${c.plan.connected?`<p class="small">Using ChatGPT plan · ${usage}</p>`:''}
+ ${pending&&!c.local&&!c.speech?setupHint():''}
+ ${running?'':`<div class="actions">${pending&&c.local?btn('local','Check recordings locally','btn light'):''}
+ ${eligible&&c.model?btn('coach',D.job==='error'?'Retry review':'Run review'):''}
+ ${btn('settings',c.plan.connected?'Settings':'Set up feedback','btn ghost')}</div>`}</div>`
+}
+async function startFeedback(id,local){
+ if(rec||pendingClip)throw Error('Finish saving your recording first.')
+ if(active){cancelPrep();await save()}
+ const data=await api(D.id+'/review'+(id?'/'+id:''),{local,account:account()?.id||''})
+ modal.close()
+ if(!active){results(data,true);return}
+ D.job=data.job
+ renderQuestion(false)
+ watchFeedback()
+}
+function watchFeedback(){
+ clearInterval(poll)
+ const attempt=D
+ poll=setInterval(async()=>{
+  try{
+   const next=await api(attempt.id)
+   if(!active||D!==attempt||next.job==='running')return
+   clearInterval(poll)
+   Object.assign(D,{job:next.job,jobError:next.jobError,ai:next.ai})
+   if(!rec&&question().limit)renderQuestion(false)
+  }catch(e){clearInterval(poll);warn(e)}
+ },1500)
+}
+function progress(){
+ const sessions=home.history.filter(a=>a.finished&&a.reading).slice(0,5)
+ return `<div class="panel pile"><h3>Practice progress</h3>
+ ${sessions.length?sessions.map(a=>`<div class="row"><small>${date(a.finished)} · ${a.reading[2]} Read Aloud</small><strong>${a.reading[0]}/${a.reading[1]} content points</strong></div>`).join(''):'<p class="small muted">Check your recordings to track Read Aloud content across sessions.</p>'}
+ <h3>Official score targets</h3>
+ <table><thead><tr><th>CLB</th><th>Speak</th><th>Write</th><th>Read</th><th>Listen</th></tr></thead><tbody>
+ <tr><td>9</td><td>84</td><td>88</td><td>78</td><td>82</td></tr>
+ <tr><td>10</td><td>89</td><td>90</td><td>88</td><td>89</td></tr></tbody></table>
+ <small>Minimum official PTE Core scores. Practice points cannot predict your CLB.</small>${targets()}</div>`
 }
 function breakdown(){
  if(D.mode!=='mock')return ''
@@ -437,7 +522,7 @@ function results(data,keep=false){
  <div class="row"><div><h1>${D.name}</h1><p class="muted small">Submitted ${date(D.finished)} · Set 0${D.form}</p></div>${btn('again','Try again','btn ghost')}</div>
  <div class="grid3">${stat(completed()+' / '+D.ids.length,'Answered')}${stat(max?points+' / '+max:summary.filter(m=>m.attempted).length,max?'Answer key points':'Responses to review')}${stat(time(D.elapsed),'Time spent')}</div>
  <p class="small muted">${max?'Points cover answer-key tasks, including unanswered items. ':''}Writing and speech receive separate feedback. Practice results do not predict your PTE or CLB score.</p>
- ${breakdown()}${recommendation()}${coachBox()}<h2>Question review</h2><div class="list">${D.quiz.map(reviewItem).join('')}</div></div>${footer}`
+ ${breakdown()}${recommendation()}${coachBox()}${report()}<h2>Question review</h2><div class="list">${D.quiz.map(reviewItem).join('')}</div></div>${footer}`
  if(!keep){scrollTo(0,0);if(D.quiz.length<=3)$('details').open=true}
  else document.querySelectorAll('details').forEach((el,i)=>el.open=opened[i])
  if(D.job==='running')poll=setInterval(async()=>{
@@ -460,6 +545,26 @@ async function route(a,id){
  try{
  switch(a){
  case 'practice':case 'mocks':case 'history':setup=null;await show(a);break
+ case 'clearScores':localStorage.removeItem('coreprepOfficial');history();break
+ case 'targets':{
+ const values={}
+ for(const field of document.querySelectorAll('[data-official]')){
+  if(!field.reportValidity())return
+  if(field.value)values[home.skills[+field.dataset.official]]=field.valueAsNumber
+ }
+ localStorage.setItem('coreprepOfficial',JSON.stringify(values));history();toast('Scores saved in this browser');break}
+ case 'connect':{
+ const button=home.config.plan.accounts[id]
+ const response=await api('connect',{account:button?.id||''})
+ location.assign(response.url);break}
+ case 'disconnect':{
+ const response=await api('disconnect',{})
+ home=await api('home')
+ if($('.reviewbody'))results(D,true)
+ settings()
+ if(!response.revoked)warn(Error('Signed out here. Revocation unconfirmed. Disconnect CorePrep in ChatGPT settings.'))
+ break}
+ case 'local':await startFeedback(id,true);break
  case 'settings':settings();break
  case 'prefs':localStorage.timed=$('#timedDefault').checked?'1':'0';modal.close();toast('Settings saved');break
  case 'close':modal.close();break
@@ -504,10 +609,16 @@ async function route(a,id){
  <div class="actions">${btn('close','Keep practising','btn ghost')}${btn('finish','Submit & review')}</div>`));break
  case 'finish':{const data=await save(true);modal.close();results(data);break}
  case 'again':startOptions(D.skill,D.type,D.form);break
+ case 'single':
  case 'coach':{
+ if(rec||pendingClip)throw Error('Finish recording first.')
+ if(home.config.plan.connected){
+ openDialog(body('Use your ChatGPT plan?',`<p>Whisper runs locally. Send ${id?'this transcript and prompt':'transcripts, written responses, missed questions and answer keys'} to ChatGPT for coaching?</p><p class="small">Uses your allowance or enabled credits. ${usage}</p><div class="actions">${btn('close','Cancel','btn ghost')}${btn('review'+(id?':'+id:''),'Run review')}</div>`))
+ break
+ }
  const c=home.config
  openDialog(body('Run model review?',`<p>Prompts, relevant answers and keys will be sent to <strong>${esc(c.host)}</strong>. ${c.speech?'Non-quiet recordings will be sent to '+esc(c.speechHost)+' for transcription. The reviewer receives the transcripts.':'Recordings stay on this computer.'}</p><p class="callout">Your provider may charge for requests. Feedback may contain mistakes.</p><div class="actions">${btn('close','Cancel','btn ghost')}${btn('review','Run review')}</div>`));break}
- case 'review':{const d=await api(D.id+'/review',{});modal.close();results(d,true);break}
+ case 'review':await startFeedback(id,false);break
  case 'retry':await show('practice');break
  }
  }finally{busy=false}
@@ -537,4 +648,39 @@ document.addEventListener('drop',e=>{
  if(/^w[0-9]$/.test(source)&&t.dataset.gap!=null)blank(+t.dataset.gap,question().options[+source.slice(1)]||'')
 })
 window.addEventListener('beforeunload',e=>{if(active&&(rec||pendingClip||$('#saved')?.textContent!=='Saved locally')){e.preventDefault();e.returnValue=''}})
-show('practice').catch(e=>{page.innerHTML=`<div class="panel pile"><h2>Start the local server to open CorePrep</h2><p>Open the launcher in your extracted app folder, then return here.</p>${btn('retry','Retry')}</div>`;warn(e)})
+const authState=location.hash.slice(1)
+if(authState)window.history.replaceState(null,'','/')
+show(authState?'history':'practice').then(()=>{
+ if(authState==='welcome')openDialog(body('You’re using your ChatGPT plan',`<p>Eligible CorePrep reviews use your ChatGPT allowance or enabled credits. ${usage}</p>${btn('close','Got it')}`))
+ if(authState==='connected')toast('ChatGPT connected')
+ if(authState==='failed'){settings();warn(Error('Unable to connect. Check eligibility, permissions and connection, then retry.'))}
+}).catch(e=>{page.innerHTML=`<div class="panel pile"><h2>Start the local server to open CorePrep</h2><p>Open the launcher in your extracted app folder, then return here.</p>${btn('retry','Retry')}</div>`;warn(e)})
+function report(){
+ const entries=Object.entries(D.ai)
+ const reviewed=entries.filter(([,a])=>a.feedback).length
+ const readings=entries.filter(([k,a])=>a.metrics?.maximum&&k.includes('ra'))
+ const total=field=>readings.reduce((n,[,a])=>n+a.metrics[field],0)
+ const practice=[]
+ for(const [k,a] of entries){
+   const q=D.quiz.find(x=>x.id===k)
+   if(!q)continue
+   if(a.metrics?.errors)practice.push([q,'Replay the highlighted differences and repeat the phrase.'])
+   if(a.metrics?.gaps.length)practice.push([q,'Check whether longer gaps match natural phrase boundaries.'])
+   for(const [trait,[points,cap,reason]] of Object.entries(a.traits||{})){
+     if(points<cap)practice.push([q,trait+' · '+reason])
+   }
+ }
+ if(!reviewed&&!readings.length&&!practice.length)return ''
+ return `<div class="panel pile"><h3>Session report</h3>
+ ${readings.length?`<p>Read Aloud · ${total('content')}/${total('maximum')} estimated content points across ${readings.length} recordings.</p>`:''}
+ ${reviewed?`<p>Coaching available on ${reviewed} responses.</p>`:''}
+ ${practice.slice(0,3).map(([q,tip])=>`<div class="trait"><b>${esc(q.title)} · Question ${D.ids.indexOf(q.id)+1}</b><p>${esc(tip)}</p></div>`).join('')}</div>`
+}
+function targets(){
+ const scores=JSON.parse(localStorage.getItem('coreprepOfficial')||'{}')
+ return `<div class="pile"><p class="small">Enter official results to check your target gaps. These values stay in this browser.</p>
+ <div class="targetScores">${home.skills.map((name,i)=>{
+  const value=scores[name],nine=[84,88,78,82][i],ten=[89,90,88,89][i]
+  return `<label>${name}<input aria-label="Official ${name}" min="10" max="90" type="number" value="${esc(value)}" data-official="${i}"><small>${!value?'':value>=ten?'CLB 10':value>=nine?'CLB 9 · '+(ten-value)+' to 10':(nine-value)+' to CLB 9'}</small></label>`
+ }).join('')}</div><div class="actions">${btn('targets','Save scores','btn light')}${btn('clearScores','Clear','link')}</div></div>`
+}
