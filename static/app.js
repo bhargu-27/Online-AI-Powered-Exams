@@ -94,14 +94,14 @@ function mocks(){
  const resume=home.history.find(a=>a.mode==='mock'&&a.form===f&&!a.finished)
  return `<div class="panel pile"><div class="line">${tile(4)}<h2>Mock test 0${f}</h2></div>${info()}<div class="row">${btn('mock:'+f,'Start test '+icon('arrow'))}${resume?btn('open:'+resume.id,'Resume test','link'):''}</div></div>`}).join('')}</div><h2 class="section heading">Test format</h2><div class="list">${home.skills.map((s,i)=>`<div class="item">${tile(i)}<div class="label">${s}</div><div class="num">${count(total(i))}</div><strong>${home.minutes[i]} min</strong></div>`).join('')}</div><p class="muted small section">Speaking and Writing make up the first part. CorePrep splits them into separate practice clocks. Question sets are shared with module practice. Audio is synthesized, and timings are practice approximations.</p>${footer}`
 }
-function history(){
+function renderHistory(){
  const items=home.history
  page.innerHTML=`<div class="pagehead"><h1>Results</h1><p class="muted">Resume a test or review your saved answers and recordings.</p></div>${progress()}<h2 class="section heading">Attempts</h2>${items.length?`<div class="list">${items.map(a=>historyRow(a)).join('')}</div>`:`<div class="panel empty">${tile(4,'result')}<h2 style="margin-top:18px">Your attempts will appear here</h2><p class="muted">Start a practice set or a mock test to save your first attempt.</p>${btn('practice','Explore practice')}</div>`}${footer}`
 }
 async function show(where){
  clearInterval(poll);view=where;active=false;page.className='';nav()
  home=await api('home')
- ;({practice:dashboard,mocks,history})[where]()
+ ;({practice:dashboard,mocks,history:renderHistory})[where]()
  scrollTo(0,0)
 }
 const total=i=>home.types.filter(t=>t.skill===i).reduce((n,t)=>n+t.count,0)
@@ -556,14 +556,14 @@ async function route(a,id){
  try{
  switch(a){
  case 'practice':case 'mocks':case 'history':setup=null;await show(a);break
- case 'clearScores':localStorage.removeItem('coreprepOfficial');history();break
+ case 'clearScores':localStorage.removeItem('coreprepOfficial');renderHistory();break
  case 'targets':{
  const values={}
  for(const field of document.querySelectorAll('[data-official]')){
   if(!field.reportValidity())return
   if(field.value)values[home.skills[+field.dataset.official]]=field.valueAsNumber
  }
- localStorage.setItem('coreprepOfficial',JSON.stringify(values));history();toast('Scores saved in this browser');break}
+ localStorage.setItem('coreprepOfficial',JSON.stringify(values));renderHistory();toast('Scores saved in this browser');break}
  case 'connect':{
  const button=home.config.plan.accounts[id]
  const response=await api('connect',{account:button?.id||''})

@@ -34,6 +34,26 @@ class SubmittedResults(unittest.TestCase):
                 threading.Thread(target=server.serve_forever,daemon=True).start()
                 browser = pw.chromium.launch(executable_path=exe)
                 try:
+                    # Start from a fresh document just as the OAuth redirect does.
+                    for state in ('welcome','connected','failed'):
+                        with self.subTest(redirect=state):
+                            page = browser.new_page()
+                            page.set_default_timeout(3000)
+                            errors = []
+                            page.on('pageerror', lambda exc: errors.append(str(exc)))
+                            page.goto(f'http://127.0.0.1:{server.server_port}/#{state}')
+                            self.assertEqual(errors, [])
+                            page.locator('[data-act="open:'+key+'"]').wait_for()
+                            self.assertNotIn('#',page.url)
+                            if state=='welcome':
+                                page.get_by_text('Got it',exact=True).click()
+                            elif state=='failed':
+                                page.locator('dialog #error').wait_for()
+                                page.locator('dialog [data-act="close"]').click()
+                            page.locator('[data-act="open:'+key+'"]').click()
+                            page.locator('summary').first.wait_for()
+                            self.assertEqual(errors, [])
+                            page.close()
                     for config in [dict(model='',speech=''), {}, dict(plan={}), app.config()]:
                         with self.subTest(config=config), patch.object(app,'config',return_value=config):
                             page = browser.new_page()
