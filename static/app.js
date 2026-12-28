@@ -39,11 +39,20 @@ let home,D,view='practice',filter=-1,expanded=false,active=false,queue=Promise.r
 const openDialog=html=>{modal.innerHTML=html;modal.scrollTop=0;if(!modal.open)modal.showModal()}
 const toast=msg=>{clearTimeout(timerToast);$('#toast').textContent=msg;timerToast=setTimeout(()=>$('#toast').textContent='',4800)}
 const warn=e=>{const msg=e.message||String(e);if(modal.open){let box=$('#error');if(!box){box=document.createElement('p');box.id='error';box.className='callout warn';modal.append(box)}box.textContent=msg}else toast(msg)}
+// Older servers can serve updated static files until the Python process restarts.
+function normalizeHome(data){
+ const config=data.config??{}
+ const plan=config.plan??{}
+ const accounts=Array.isArray(plan.accounts)?plan.accounts.filter(a=>a&&typeof a.id==='string'):[]
+ const connected=plan.connected===true&&accounts.some(a=>a.active)
+ return {...data,config:{...config,legacy:typeof plan.connected!=='boolean',
+   local:config.local===true,plan:{accounts,connected,ready:plan.ready===true}}}
+}
 async function api(path='',obj){
  const r=await fetch('/api/'+path,obj===undefined?{}:{method:'POST',headers:{'Content-Type':obj instanceof Blob?'audio/wav':'application/json','X-CorePrep':'1'},body:obj instanceof Blob?obj:JSON.stringify(obj)})
  const output=await r.json()
  if(!r.ok)throw Error(output.error)
- return output
+ return path==='home'?normalizeHome(output):output
 }
 function nav(){
  const brand=btn(active?'exit':'practice','<img alt="" src="/logo.svg">CorePrep','brand')
@@ -398,6 +407,7 @@ function reviewItem(q,i){
 const usage='<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a>'
 const account=()=>home.config.plan.accounts.find(a=>a.active)
 function setupHint(){
+ if(home.config.legacy)return '<p class="callout">Your server is missing the new feedback settings. Close the old CorePrep terminal, launch the updated app and refresh this tab. Your saved attempts stay on this computer.</p>'
  return '<p class="callout">Close CorePrep, run <b>Setup-Feedback.bat</b> once, then restart. On Mac or Linux, follow the feedback steps in README.md.</p>'
 }
 function planOptions(){
@@ -514,6 +524,7 @@ function recommendation(){
  return `<div class="callout"><p><strong>Practise next · ${q.title}</strong></p><p>${tip}</p>${btn('drill:'+q.type,'Try the other set '+icon('arrow'),'link','style="margin-top:9px"')}</div>`
 }
 function results(data,keep=false){
+ data.ai??={}
  const opened=keep?[...document.querySelectorAll('details')].map(x=>x.open):[]
  D=data;active=false;clearInterval(interval);clearInterval(poll);view='history';nav();page.className='quiz'
  const summary=Object.values(D.marks),points=summary.reduce((n,r)=>n+r.score,0),max=summary.reduce((n,r)=>n+r.max,0)
