@@ -1,6 +1,37 @@
 # CorePrep · PTE Core practice
 
-CorePrep is a local practice app for one learner. It includes two 62-question mock tests, four module tests per set and 19 focused drills per set. The mocks and drills share the same 124 original questions. For a fresh mock, save one entire set for later.
+CorePrep is a local practice app for one learner. It includes 30 full 62-question mock tests, four module tests per set and 19 focused drills per set. The mocks and drills share a bank of 1,860 questions. For a fresh mock, save one entire set for later.
+
+## Extra practice without seeing mock questions
+
+Open **Practice → Extra practice** to pick one of 30 additional sets for each skill. These 630 items are separate from the mock bank. You can turn timing on, leave a draft and resume it later from Results. Names and language patterns recur across sets.
+
+| Skill | Questions per set | Timed minutes | Focus |
+| --- | ---: | ---: | --- |
+| Speaking | 6 | 8 | All five tasks with two sentence repeats |
+| Writing | 3 | 28 | One summary, one formal email and one personal email |
+| Reading | 5 | 10 | All five reading formats |
+| Listening | 7 | 16 | All seven listening formats including typed blanks and dictation |
+
+**Summaries** and **Emails** open the writing exercises separately. Each mode keeps its own drafts and attempts. Extra speaking and listening use the same offline voice setup as the new mocks. No setup is needed for extra reading or writing.
+
+## New tests 03–30
+
+The first two tests retain the original recordings, questions and IDs. Each additional set has 62 separate prompts, including 35 audio scripts. Sets 03–30 are assembled deterministically from templates and original topic material. No entire question or recording script is copied from 01–02. Similar themes, sentence patterns, answer choices and vocabulary recur. These are independent practice exercises with no official difficulty calibration.
+
+- On Windows close the old server, run **Setup-Mock-Voices.bat** once, then **Start-CorePrep.bat**. Use 64-bit Python 3.11 or 3.12. This uses the same virtual environment as optional feedback. No API key is needed.
+- On Mac or Linux run the commands below from the project folder. Skip the first command if the environment exists.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install kokoro-onnx==0.7.0
+.venv/bin/python mock_audio.py
+./start.sh
+```
+
+The one-time setup downloads Python packages and about 120 MB of [Kokoro voice files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0). The server prepares each new recording on first play using one of 12 American and British voices. The exam clock pauses during preparation, which can take a while on older computers. Audio is cached under `~/.coreprep/prompt-voices/cache`. Deleting only this cache with the server stopped frees space without affecting learner recordings. No new HeyGen credits are used. Tests 01–02, reading and writing need no new voice installation.
+
+Choose **Mock tests** to start, resume or review any set. Use the status filters to find unfinished attempts. For module practice, choose the same set number from the question set menu. Save a set for a timed mock by avoiding its corresponding drills.
 
 ## Get feedback on a saved Read Aloud attempt
 
@@ -33,9 +64,9 @@ The rules and coaching prompt live in `assessment.py`. Objective marking remains
 
 ## Voice update
 
-All 70 prompts now use HeyGen Voice. The app uses 12 speakers across seven English accents, mixed into ordinary practice and mock tests. Listen without advance speaker labels or an accent selector. For new attempts, the app shuffles audio prompts within each task type while keeping the task sequence intact. Each question retains its matching recording, wording and answer key. A replay or resumed attempt uses the same clip. The submitted review identifies the speaker and accent for new attempts.
+Tests 01 and 02 use 70 bundled HeyGen Voice prompts. The app uses 12 speakers across seven English accents, mixed into ordinary practice and mock tests. Listen without advance speaker labels or an accent selector. For new attempts, the app shuffles audio prompts within each task type while keeping the task sequence intact. Each question retains its matching recording, wording and answer key. A replay or resumed attempt uses the same clip. The submitted review identifies the speaker and accent for new attempts.
 
-All prompts are bundled offline. Practising uses no additional HeyGen credits. Speaking answers remain separate from the prompt audio. No learner recordings were used to create the prompts.
+The original 70 recordings are bundled offline. Practising uses no additional HeyGen credits. Speaking answers remain separate from the prompt audio. No learner recordings were used to create the prompts.
 
 To upgrade, close the earlier server, extract this version into a fresh folder and use the new launcher. Your attempts and microphone recordings remain in the same local database under your home directory. If you configured a model in the previous version, copy your private .env file to the new folder. Old attempts retain their original order and answers and use the upgraded prompt audio.
 
@@ -52,7 +83,7 @@ On macOS or Linux, open a terminal in the extracted folder and run `python3 app.
 ## Take a test
 
 - **Practice by module** starts a full module. **Question types** starts a focused drill. Choose set 01 or 02 and whether to use a timer. Practice allows replays, new takes and backtracking. Use **End session** to review a partial attempt.
-- **Mock tests** offers two different forms. Mocks are timed and forward only. They allow a single play and take for each applicable item. Start prompts manually. Use the optional preparation countdown to open the microphone automatically, or start recording yourself. At the recording limit, the clip saves automatically. The timer advances to the next item or module when the applicable time runs out. No unscored introduction is included.
+- **Mock tests** offers 30 different forms. Mocks are timed and forward only. They allow a single play and take for each applicable item. Start prompts manually. Use the optional preparation countdown to open the microphone automatically, or start recording yourself. At the recording limit, the clip saves automatically. The timer advances to the next item or module when the applicable time runs out. No unscored introduction is included.
 - **Speaking** has 28 questions and 32 minutes. **Writing** has 3 and 28 minutes. **Reading** has 15 and 31 minutes. **Listening** has 16 and 29 minutes. The first two share a 60-minute allocation split into separate clocks. Individual limits are 10 minutes for a written summary, 9 minutes per email and 8 minutes for a spoken summary. Focused drills use practice time budgets. Timing is approximate.
 - **Writing** shows a live word count. Aim for 25–50 words in a written summary, 20–30 words in a listening summary and 80–120 words in an email. The email prompt target differs from the wider 50–120 full-credit form band in Pearson's scoring guide.
 - **Speaking** supports recording, playback and WAV download after submission. If a microphone is unavailable, import a short browser-decodable audio file within the same time limit. Headphones help prevent feedback. Microphone permissions are managed by the browser and operating system.
@@ -100,7 +131,7 @@ The adapter in **review.py** expects a chat completion whose message content is 
 
 The app binds to 127.0.0.1. The local exam database has no access controls within the app, so use a private computer. The local SQLite file is **%USERPROFILE%\\.coreprep\\practice.sqlite3** on Windows or **~/.coreprep/practice.sqlite3** on macOS and Linux. It contains answers, mono 16 kHz WAV clips, transcripts and results. It is not encrypted by the app. Stop CorePrep before backing it up. Deleting the extracted app folder does not erase this database. Protect the database and .env file. Local deletion cannot remove copies already shared with a model provider.
 
-- **app.py** serves the API, stores attempts and runs model jobs. **questions.py** defines both forms and grading references. Keep existing question IDs stable for saved attempts.
+- **app.py** serves the API, stores attempts and runs model jobs. **questions.py** indexes all forms. **extra_forms.py** and **mock_topics.py** define the new questions and grading references. Keep existing question IDs stable for saved attempts.
 - **static/** contains the browser UI, font, artwork and 70 offline MP3 prompts. The prompts were synthesized with HeyGen Voice 1. The speaker assignments in voices.json are used in the submitted review. Inter is bundled under the SIL Open Font License in static/Inter-LICENSE.txt.
 - Run `python -m unittest -v` from the project root for isolated backend checks. These use temporary storage and simulated model providers. No real credentials are needed.
 

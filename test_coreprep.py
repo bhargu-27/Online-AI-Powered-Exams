@@ -3,7 +3,7 @@ import io, json, os, tempfile, unittest, wave, struct, math
 from pathlib import Path
 from unittest.mock import patch
 import app, review
-from questions import BANK, TYPES
+from questions import BANK, TYPES, FORMS, WRITING
 
 def wav(silent=False):
     data=io.BytesIO()
@@ -25,10 +25,10 @@ class CorePrepTests(unittest.TestCase):
         path.start();self.addCleanup(path.stop)
         app.init()
 
-    def test_both_complete_forms_and_answer_keys(self):
+    def test_all_complete_forms_and_answer_keys(self):
         self.assertEqual(len(TYPES),19)
-        self.assertEqual(len(BANK),124)
-        for form in (1,2):
+        self.assertEqual(len(BANK),2490)
+        for form in FORMS:
             a=call('start',dict(form=form,mode='mock'))
             self.assertEqual(len(a['quiz']),62)
             self.assertTrue(a['timed'])
@@ -38,7 +38,10 @@ class CorePrepTests(unittest.TestCase):
                 k=q['id'];original=BANK[k]
                 self.assertFalse(set(q)&{'answer','ref','audio'})
                 if 'audio' in original:
-                    self.assertGreater((app.STATIC/q['clip'][1:]).stat().st_size,7000)
+                    if form<=2:
+                        self.assertGreater((app.STATIC/q['clip'][1:]).stat().st_size,7000)
+                    else:
+                        self.assertEqual(q['clip'],'/prompts/'+k+'.wav')
                 if 'answer' in original:
                     answers[k]=original['answer']
                     if q['type']=='rw':
@@ -59,15 +62,96 @@ class CorePrepTests(unittest.TestCase):
             for m in d['marks'].values():self.assertEqual(m['score'],m['max'])
             with self.assertRaises(app.Error):call(a['id']+'/save',dict(pos=1,rev=1))
 
+    def test_module_practice(self):
+        seen=set()
+        for q in BANK.values():
+            fingerprint=(q['type'],str(q.get('audio') or q.get('text') or q.get('chart') or sorted(q['options'])))
+            self.assertNotIn(fingerprint,seen)
+            seen.add(fingerprint)
+        for skill,size in enumerate([6,3,5,7]):
+            for f in range(1,31):
+                d=call('start',dict(mode='practice',form=f,skill=skill,extra=True))
+                self.assertEqual(len(d['ids']),size)
+                self.assertEqual({q['type'] for q in d['quiz']},{t for t in TYPES if TYPES[t][0]==skill})
+                self.assertFalse(set(d['ids'])&set(FORMS[f]))
+                answers={k:BANK[k]['answer'] for k in d['ids'] if 'answer' in BANK[k]}
+                result=call(d['id']+'/finish',dict(pos=0,answers=answers,rev=0))
+                self.assertEqual(app.summary(result)['score'],app.summary(result)['max'])
+                for q in result['quiz']:
+                    if q['type']=='lb':
+                        line=q['text']
+                        for word in q['answer']:line=line.replace('___',word,1)
+                        self.assertEqual(line,q['audio'])
+                    if q['type']=='hi':
+                        self.assertEqual([i for i,(a,b) in enumerate(zip(q['audio'].split(),q['text'].split())) if a!=b],q['answer'])
+        for skill in (0,1,2,3):
+            with self.assertRaises(app.Error):
+                call('start',dict(mode='mock',form=1,skill=skill,extra=True))
+
+    def test_writing_bank(self):
+        self.assertEqual(len(call('home')['extras'][1]),30)
+        prompts={q.get('text') for k,q in BANK.items() if not k.startswith('w')}
+        for n in WRITING:
+            for t,size in [('',3),('sw',1),('em',2)]:
+                d=call('start',dict(form=n,skill=1,mode='practice',type=t,extra=True,timed=True))
+                self.assertEqual(len(d['ids']),size)
+                self.assertTrue(all(k.startswith('w') for k in d['ids']))
+                self.assertFalse(any('ref' in q for q in d['quiz']))
+                if t:continue
+                self.assertEqual(sum(q['seconds'] for q in d['quiz']),28*60)
+                answers={}
+                for key in d['ids']:
+                    q=BANK[key]
+                    self.assertNotIn(q['text'],prompts)
+                    prompts.add(q['text'])
+                    self.assertTrue(q['low']<=len(review.words(q['ref']))<=q['high'])
+                    answers[key]=q['ref']
+                result=call(d['id']+'/finish',dict(pos=2,rev=0,answers=answers))
+                self.assertTrue(all(m['form']==2 for m in result['marks'].values()))
+        self.assertTrue(call('home')['history'][0]['extra'])
+        with self.assertRaises(app.Error):
+            call('start',dict(form=1,mode='mock',extra=True))
+
+    def test_form_integrity(self):
+        self.assertEqual(call('home')['forms'],list(range(1,31)))
+        seen=set()
+        scripts=set()
+        for f,keys in FORMS.items():
+            self.assertEqual([sum(BANK[k]['skill']==s for k in keys) for s in range(4)],[28,3,15,16])
+            self.assertEqual(sum(k in app.VOICES for k in keys),35)
+            for k in keys:
+                q=BANK[k]
+                fingerprint=q['type'],str(q.get('audio') or q.get('text') or q.get('chart') or sorted(q['options']))
+                self.assertNotIn(fingerprint,seen)
+                seen.add(fingerprint)
+                if 'audio' in q:
+                    self.assertNotIn(q['audio'],scripts)
+                    scripts.add(q['audio'])
+                if q['type']=='hi':
+                    self.assertEqual([i for i,(a,b) in enumerate(zip(q['audio'].split(),q['text'].split())) if a!=b],q['answer'])
+                if q['type'] in ('rb','rw','lb'):
+                    self.assertEqual(q['text'].count('___'),len(q['answer']))
+                if q['type']=='rb':
+                    self.assertEqual(len(set(q['options'])),len(q['options']))
+                if q['type']=='rw':
+                    for opts in q['options']:self.assertEqual(len(opts),len(set(opts)))
+        for f in (0,31,True,1.5,'1'):
+            with self.assertRaises(app.Error):call('start',dict(mode='mock',form=f))
+        for f in (3,10,20,30):
+            for t,(skill,_,_) in TYPES.items():
+                d=call('start',dict(mode='practice',skill=skill,type=t,form=f))
+                self.assertEqual(set(d['ids']),{k for k in FORMS[f] if BANK[k]['type']==t})
+                self.assertEqual(d['ids'],call(d['id'])['ids'])
+
     def test_voice_surprise_and_resume(self):
         self.assertEqual(set(app.VOICES),{k for k,v in BANK.items() if 'audio' in v})
-        self.assertEqual(len({v['name'] for v in app.VOICES.values()}),12)
-        self.assertEqual(len({v['accent'] for v in app.VOICES.values()}),7)
+        self.assertEqual(len({app.VOICES[k]['name'] for k in app.OFFLINE_MP3}),12)
+        self.assertEqual(len({app.VOICES[k]['accent'] for k in app.OFFLINE_MP3}),7)
         self.assertNotIn('accents',call('home'))
         for f in (1,2):
             for mode,skill in (('mock',None),('practice',0),('practice',3)):
                 session=call('start',dict(mode=mode,form=f,skill=skill))
-                expected=[k for k,q in BANK.items() if k[0]==str(f) and (skill is None or skill==q['skill'])]
+                expected=[k for k,q in BANK.items() if k in FORMS[f] and (skill is None or skill==q['skill'])]
                 self.assertEqual(set(session['ids']),set(expected))
                 self.assertEqual([q['type'] for q in session['quiz']],[BANK[k]['type'] for k in expected])
                 for q in session['quiz']:
@@ -83,7 +167,7 @@ class CorePrepTests(unittest.TestCase):
     def test_preexisting_attempt_keeps_order(self):
         session=app.new(dict(mode='mock',form=1))
         session.pop('voice_edition')
-        session['ids']=[k for k in BANK if k.startswith('1')]
+        session['ids']=list(FORMS[1])
         session['answers']['1em1']='A previous draft'
         with app.db(True) as db:app.store(db,session)
         data=call(session['id'])

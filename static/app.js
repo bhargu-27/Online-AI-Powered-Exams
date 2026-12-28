@@ -77,22 +77,88 @@ function bank(){
  let list=home.types.filter(t=>filter===-1||t.skill===filter)
  let keys={ra:'volume',rs:'wave',di:'photo',rt:'chat',as:'mic',sw:'file',em:'mail',ro:'list',lb:'pen',wd:'pen'}
  $('#bank').innerHTML=`<div class="row heading"><h2>Question types</h2><div class="filters">${['All',...home.skills].map((s,i)=>btn('filter:'+(i-1),s,i===filter+1?'active':'')).join('')}</div></div>
- <div class="list">${list.slice(0,expanded?99:5).map(t=>btn('task:'+t.key,`${tile(t.skill,keys[t.key])}<span class="label">${t.name}</span><span class="tag">${home.skills[t.skill]}</span><span class="num">${count(t.count*2)}</span><span class="link">Practise ${icon('arrow')}</span>`,'item')).join('')}${list.length>5?btn('expand',(expanded?'Show fewer':'View all '+list.length+' types')+icon(expanded?'up':'down'),'more link'):''}</div>`
+ <div class="list">${list.slice(0,expanded?99:5).map(t=>btn('task:'+t.key,`${tile(t.skill,keys[t.key])}<span class="label">${t.name}</span><span class="tag">${home.skills[t.skill]}</span><span class="num">${count(t.count*sets().length)}</span><span class="link">Practise ${icon('arrow')}</span>`,'item')).join('')}${list.length>5?btn('expand',(expanded?'Show fewer':'View all '+list.length+' types')+icon(expanded?'up':'down'),'more link'):''}</div>`
+}
+const extraMinutes=[8,28,10,16]
+function extraLibrary(){
+ return `<section class="section"><h2 class="heading">Extra practice</h2>
+ <p class="muted">30 independent sets per skill. Save the mock questions for test day.</p>
+ <div class="grid2">${[1,0,2,3].map(skill=>{
+  const attempts=home.history.filter(a=>a.extra&&a.skill===skill)
+  const done=new Set(attempts.filter(a=>a.finished&&!a.type).map(a=>a.form))
+  const open=attempts.find(a=>!a.finished)
+  return `<div class="panel pile" data-s="${skill}">
+  <div class="row"><div class="line">${tile(skill)}<h3>${home.skills[skill]}</h3></div><small>${done.size}/30 completed</small></div>
+  <p class="muted small">${[6,3,5,7][skill]} questions · ${extraMinutes[skill]} min per set</p>
+  <div class="actions">${btn('extra:'+skill,'Choose a set','btn light')}${skill===1?btn('writing:sw','Summaries','link')+btn('writing:em','Emails','link'):''}</div>
+  ${open?btn('open:'+open.id,'Resume '+esc(open.name)+' '+icon('arrow'),'link'):''}</div>`
+ }).join('')}</div></section>`
+}
+function extraOptions(skill,type='',requested){
+ const previous=home.history.filter(a=>a.extra&&a.skill===skill&&a.type===type)
+ const options=home.extras[skill].map((title,i)=>{
+   const n=i+1,items=previous.filter(a=>a.form===n)
+   return {n,title,draft:items.find(a=>!a.finished),completed:items.some(a=>a.finished)}
+ })
+ const form=requested||options.find(x=>!x.completed&&!x.draft)?.n||1
+ setup={mode:'practice',skill,type,form,extra:true}
+ const needsAudio=!home.mockVoices&&(skill===0||skill===3)
+ const label=type==='sw'?'One summary · 10 minutes':type==='em'?'Two emails · 18 minutes':skill===1?'One summary and two emails · 28 minutes':home.types.filter(t=>t.skill===skill).map(t=>t.name).join(' · ')
+ openDialog(body('Extra '+home.skills[skill].toLowerCase()+' practice',`<p>${label}</p>
+ <label>Practice set<select id="extraSet">${options.map(({n,title,draft,completed})=>`<option value="${n}" ${n===form?'selected':''}>${setNumber(n)} · ${esc(title)}${draft?' · In progress':completed?' · Completed':''}</option>`).join('')}</select></label>
+ <label class="check"><input type="checkbox" id="timed" ${localStorage.timed==='1'?'checked':''}>Timed practice</label>
+ ${skill===1?'<p class="small muted">Spelling suggestions are off. Check your spelling and punctuation before submitting.</p>':''}
+ ${needsAudio?voiceHelp():''}
+ <div id="extraActions" class="actions"></div>`))
+ function select(){
+   const selected=options[+$('#extraSet').value-1]
+   setup.form=selected.n
+   $('#extraActions').innerHTML=selected.draft?btn('resumeExtra:'+selected.draft.id,'Resume'):btn('start',selected.completed?'Try again':'Start practice','btn',needsAudio?'disabled':'')
+ }
+ $('#extraSet').onchange=select
+ select()
 }
 function dashboard(){
  const resume=home.history.filter(a=>!a.finished)
- page.innerHTML=`<section class="hero"><div><div class="eyebrow">${icon('stack')}Full-length test</div><h1>PTE Core mock test</h1>${info()}${btn('mock:1','Start mock test '+icon('arrow'))}</div></section>
+ page.innerHTML=`<section class="hero"><div><div class="eyebrow">${icon('stack')}Full-length test</div><h1>PTE Core mock test</h1>${info()}${btn('mock:'+nextSet(),'Start mock test '+icon('arrow'))}</div></section>
  ${resume.length?`<section class="heading"><div class="row heading"><h2>Continue practice</h2>${btn('history','View all','link')}</div><div class="list">${historyRow(resume[0],false)}</div></section>`:''}
- <section><h2 class="heading">Practice by module</h2><div class="modules">${home.skills.map((name,i)=>{
+ ${home.extras?extraLibrary():''}
+ <section><h2 class="heading">Module practice · mock questions</h2><div class="modules">${home.skills.map((name,i)=>{
  let types=home.types.filter(t=>t.skill===i)
  return btn('module:'+i,`<div class="row">${tile(i)}${icon('jump','jump')}</div><h3>${name}</h3><small>${types.length} task types <span>·</span> ${home.minutes[i]} min</small>`,'module',`data-s="${i}"`)
  }).join('')}</div></section><section id="bank" class="section"></section>${footer}`
  bank()
 }
+const sets=()=>home.forms||[1,2]
+const setNumber=n=>String(n).padStart(2,'0')
+const nextSet=()=>sets().find(f=>!home.history.some(a=>a.form===f&&a.mode==='mock'))||1
+let mockFilter='All'
+function mockStatus(f){
+ const attempts=home.history.filter(a=>a.mode==='mock'&&a.form===f)
+ const resume=attempts.find(a=>!a.finished),result=attempts.find(a=>a.finished)
+ return {f,resume,result,status:resume?'In progress':result?'Completed':'Not started'}
+}
 function mocks(){
- page.innerHTML=`<div class="pagehead"><h1>Mock tests</h1><p class="muted">Two complete practice tests with different questions. Each covers all 19 task types.</p></div><div class="grid2">${[1,2].map(f=>{
- const resume=home.history.find(a=>a.mode==='mock'&&a.form===f&&!a.finished)
- return `<div class="panel pile"><div class="line">${tile(4)}<h2>Mock test 0${f}</h2></div>${info()}<div class="row">${btn('mock:'+f,'Start test '+icon('arrow'))}${resume?btn('open:'+resume.id,'Resume test','link'):''}</div></div>`}).join('')}</div><h2 class="section heading">Test format</h2><div class="list">${home.skills.map((s,i)=>`<div class="item">${tile(i)}<div class="label">${s}</div><div class="num">${count(total(i))}</div><strong>${home.minutes[i]} min</strong></div>`).join('')}</div><p class="muted small section">Speaking and Writing make up the first part. CorePrep splits them into separate practice clocks. Question sets are shared with module practice. Audio is synthesized, and timings are practice approximations.</p>${footer}`
+ const rows=sets().map(mockStatus)
+ const done=rows.filter(r=>r.result).length
+ const visible=rows.filter(r=>mockFilter==='All'||r.status===mockFilter)
+ page.innerHTML=`<div class="pagehead"><h1>Mock tests</h1><p class="muted">${done} of ${rows.length} completed · All 19 question types per test</p></div>
+ ${!home.forms?'<p class="callout">Restart the updated CorePrep server to load all 30 sets.</p>':!home.mockVoices?voiceHelp():''}
+ <div class="filters heading">${['All','Not started','In progress','Completed'].map((s,i)=>btn('mockfilter:'+i,s,s===mockFilter?'active':'')).join('')}</div>
+ <div class="grid2">${visible.map(({f,resume,result,status})=>`
+ <div class="panel pile"><div class="row"><div class="line">${tile(4)}<h2>Mock test ${setNumber(f)}</h2></div><small class="${result?'yes':'muted'}">${status}</small></div>
+ ${resume?`<p>${resume.done}/${resume.count} answered · ${time(resume.elapsed)} elapsed</p>`:info()}
+ <div class="row">${resume?btn('open:'+resume.id,'Resume '+icon('arrow')):btn('mock:'+f,(result?'Retake':'Start test')+icon('arrow'))}
+ ${result?btn('open:'+result.id,'Review','link'):''}</div></div>`).join('')||'<p class="muted">No tests in this group yet.</p>'}</div>${footer}`
+}
+function voiceHelp(){
+ return '<p class="callout">Tests 03–30 and extra speaking and listening sets use offline voices. Close the server, run <b>Setup-Mock-Voices.bat</b> once, then restart CorePrep. On Mac or Linux, see README.md. Reading and writing work without voice setup.</p>'
+}
+function checkVoices(){
+ const needed=+$('#set').value>2&&!home.mockVoices&&(setup.mode==='mock'||setup.skill===3||(setup.skill===0&&!['ra','di'].includes(setup.type)))
+ $('#voiceHelp').innerHTML=needed?voiceHelp():''
+ $('#voiceHelp').hidden=!needed
+ $('#modal [data-act="start"]').disabled=needed
 }
 function renderHistory(){
  const items=home.history
@@ -113,11 +179,15 @@ function startOptions(skill,type='',form=1){
  const howmany=mock?62:task?.count||total(skill)
  const fields=mock?home.skills.map((s,i)=>[s,total(i)]):home.types.filter(t=>t.skill===skill&&(!type||type===t.key)).map(t=>[t.name,t.count])
  openDialog(body(title,`<p class="muted">${count(howmany)} · ${mock?'120 min · Timed':(task?task.guide:home.minutes[skill]+' min when timed')}</p>
- <label class="small">Question set<select id="set">${[1,2].map(f=>`<option value="${f}" ${form===f?'selected':''}>${mock?'Mock test':'Practice set'} 0${f}</option>`).join('')}</select></label>
+ <label class="small">Question set<select id="set">${sets().map(f=>`<option value="${f}" ${form===f?'selected':''}>${mock?'Mock test':'Practice set'} ${setNumber(f)}</option>`).join('')}</select></label>
+ <div id="voiceHelp" hidden></div>
  ${!task?`<div class="list">${fields.map(([n,c],i)=>`<div class="item">${mock?tile(i):''}<div class="info">${n}</div><span>${c}</span></div>`).join('')}</div>`:''}
  ${mock?`<div class="callout">Move forward only. Each prompt plays once and each speaking task allows one take. Use the microphone and start each audio prompt when ready. You can save and exit.</div>`:`<label class="check"><input type="checkbox" id="timed" ${localStorage.timed==='1'?'checked':''}>Timed practice</label>`}
  <div class="actions">${mock||skill===0||skill===3?btn('device','Device check','btn ghost'):''}${btn('start',(mock?'Begin test':'Start practice')+icon('arrow'))}</div>`))
+ checkVoices()
 }
+
+document.addEventListener('change',e=>{if(e.target.id==='set')checkVoices()})
 
 // Every navigation waits for previous writes. A failed save keeps the current response onscreen.
 const question=()=>D.quiz[D.pos]
@@ -149,6 +219,7 @@ function change(a,refresh=false){
 function filled(a){return Array.isArray(a)?a.some(x=>String(x).trim()):typeof a==='string'?!!a.trim():!!a}
 const completed=()=>Object.values(D.answers).filter(filled).length
 function budget(s){
+ if(D.extra&&!D.type)return extraMinutes[s]*60
  const t=home.types.find(x=>x.key===D.type)
  if(!t)return home.minutes[s]*60
  if(s===1||D.type==='ss')return D.quiz[0].seconds*D.quiz.length
@@ -167,7 +238,7 @@ function clock(){
  $('#clock').className=D.timed&&left<61?'timewarn':''
 }
 function tick(){
- if(!active||busy)return
+ if(!active||busy||waitingAudio){lastTick=Date.now();return}
  let n=Math.floor((Date.now()-lastTick)/1000)
  if(n<1)return
  lastTick+=n*1000
@@ -235,7 +306,7 @@ function renderQuestion(full=true){
  const content=`<div class="pile">${questionHtml(q)}</div>`
  if(full){
  page.innerHTML=`<section data-s="${q.skill}">
- <div class="row"><div class="line"><span class="bubble">${icon(sk[q.skill])}${home.skills[q.skill]}</span><span class="muted small">${D.mode==='mock'?D.name:'Practice set 0'+D.form} · ${D.timed?(q.seconds?'Item timer':'Module timer'):'Untimed'}</span></div><strong class="small">Question ${D.pos+1} of ${n}</strong></div>
+ <div class="row"><div class="line"><span class="bubble">${icon(sk[q.skill])}${home.skills[q.skill]}</span><span class="muted small">${D.mode==='mock'||D.extra?D.name:'Practice set '+setNumber(D.form)} · ${D.timed?(q.seconds?'Item timer':'Module timer'):'Untimed'}</span></div><strong class="small">Question ${D.pos+1} of ${n}</strong></div>
  <div class="meter"><span style="width:${(D.pos+1)/n*100}%"></span></div>
  <div class="panel pile"><div class="pile"><div><h2>${q.title}</h2><p class="muted" style="margin-top:8px">${q.guide}</p></div>${q.clip?sound(q):''}</div><div id="answers">${content}</div></div>
  <div class="row" style="margin-top:22px"><div class="line">${D.mode!=='mock'&&D.pos?btn('move:'+(D.pos-1),icon('back')+'Back','btn ghost'):''}<small id="saved">Saved locally</small></div>
@@ -253,7 +324,9 @@ function draw(id,fraction=0,flat=false){
   g.strokeStyle=i/w<fraction?'#315be8':'#acbdec';g.beginPath();g.moveTo(i,h/2-a);g.lineTo(i,h/2+a);g.stroke()
  }
 }
+let waitingAudio=false
 function stopPlaying(){
+ waitingAudio=false
  if(playing){playing.pause();playing.ontimeupdate=playing.onended=playing.onerror=null;playing=null}
 }
 async function playPrompt(){
@@ -261,15 +334,17 @@ async function playPrompt(){
  const q=question(),b=$('#listen')
  if(D.mode==='mock'&&D.played.includes(q.id))return
  stopPlaying();const sound=new Audio(q.clip);playing=sound;b.disabled=true
- b.innerHTML=icon('volume')+'Playing'
+ waitingAudio=q.clip.startsWith('/prompts/')
+ b.innerHTML=waitingAudio?'Preparing audio…':icon('volume')+'Playing'
+ sound.onplaying=()=>{if(playing===sound){waitingAudio=false;b.innerHTML=icon('volume')+'Playing'}}
  sound.ontimeupdate=()=>{
   if(isFinite(sound.duration)){draw('sound',sound.currentTime/sound.duration);$('#duration').textContent=time(Math.ceil(sound.duration-sound.currentTime))}
  }
  sound.onended=()=>{
   playing=null;b.disabled=D.mode==='mock';b.innerHTML=icon('play')+(b.disabled?'Played':'Replay');draw('sound',1);$('#duration').textContent='Finished'
  }
- sound.onerror=()=>{playing=null;b.disabled=false;b.textContent='Try again';toast('Could not play the audio. Check the server.')}
- try{await sound.play()}catch(e){b.disabled=false;b.textContent='Play prompt';playing=null;throw e}
+ sound.onerror=()=>{waitingAudio=false;playing=null;b.disabled=false;b.textContent='Try again';toast('Could not play the audio. Check the server.')}
+ try{await sound.play()}catch(e){waitingAudio=false;b.disabled=false;b.textContent='Play prompt';playing=null;throw e}
  if(!D.played.includes(q.id)){D.played.push(q.id);await save()}
 }
 function showDevice(){
@@ -521,7 +596,7 @@ function recommendation(){
  if(!item?.lost)return ''
  const q=item.q
  const tip=q.limit?'Your audio was very quiet. Check your microphone before trying the task again.':q.low?'Check your response length against the target before submitting.':item.lost+' answer key point'+(item.lost===1?'':'s')+' missed in this task type.'
- return `<div class="callout"><p><strong>Practise next · ${q.title}</strong></p><p>${tip}</p>${btn('drill:'+q.type,'Try the other set '+icon('arrow'),'link','style="margin-top:9px"')}</div>`
+ return `<div class="callout"><p><strong>Practise next · ${q.title}</strong></p><p>${tip}</p>${btn('drill:'+q.type,'Try the next set '+icon('arrow'),'link','style="margin-top:9px"')}</div>`
 }
 function results(data,keep=false){
  data.ai??={}
@@ -530,7 +605,7 @@ function results(data,keep=false){
  const summary=Object.values(D.marks),points=summary.reduce((n,r)=>n+r.score,0),max=summary.reduce((n,r)=>n+r.max,0)
  const stat=(n,t)=>`<div class="stats panel"><b>${n}</b><p>${t}</p></div>`
  page.innerHTML=`<div class="pile">${btn('history',icon('back')+'All results','link','style="justify-self:start"')}
- <div class="row"><div><h1>${D.name}</h1><p class="muted small">Submitted ${date(D.finished)} · Set 0${D.form}</p></div>${btn('again','Try again','btn ghost')}</div>
+ <div class="row"><div><h1>${D.name}</h1><p class="muted small">Submitted ${date(D.finished)} · Set ${setNumber(D.form)}</p></div>${btn('again','Try again','btn ghost')}</div>
  <div class="grid3">${stat(completed()+' / '+D.ids.length,'Answered')}${stat(max?points+' / '+max:summary.filter(m=>m.attempted).length,max?'Answer key points':'Responses to review')}${stat(time(D.elapsed),'Time spent')}</div>
  <p class="small muted">${max?'Points cover answer-key tasks, including unanswered items. ':''}Writing and speech receive separate feedback. Practice results do not predict your PTE or CLB score.</p>
  ${breakdown()}${recommendation()}${coachBox()}${report()}<h2>Question review</h2><div class="list">${D.quiz.map(reviewItem).join('')}</div></div>${footer}`
@@ -581,14 +656,18 @@ async function route(a,id){
  case 'close':modal.close();break
  case 'device':if(setup&&$('#set'))setup.form=+$('#set').value;showDevice();break
  case 'deviceDone':cleanup();if(setup)startOptions(setup.skill,setup.type,setup.form);else modal.close();break
+ case 'extra':extraOptions(+id);break
+ case 'writing':extraOptions(1,id);break
+ case 'resumeExtra':{const d=await api(id);modal.close();launch(d);break}
+ case 'mockfilter':mockFilter=['All','Not started','In progress','Completed'][+id];mocks();break
  case 'mock':startOptions(null,'',+id);break
  case 'module':startOptions(+id);break
- case 'drill':startOptions(home.types.find(t=>t.key===id).skill,id,D.form===1?2:1);break
+ case 'drill':if(D.extra)extraOptions(D.skill,D.skill===1?id:'',D.form%home.extras[D.skill].length+1);else startOptions(home.types.find(t=>t.key===id).skill,id,D.form%sets().length+1);break
  case 'task':startOptions(home.types.find(t=>t.key===id).skill,id);break
  case 'filter':filter=+id;expanded=false;bank();break
  case 'expand':expanded=!expanded;bank();break
  case 'start':{
- const data=await api('start',{...setup,form:+$('#set').value,timed:!!$('#timed')?.checked})
+ const data=await api('start',{...setup,form:setup.extra?setup.form:+$('#set').value,timed:!!$('#timed')?.checked})
  setup=null;modal.close();launch(data);break}
  case 'open':{const d=await api(id);d.finished?results(d):launch(d);break}
  case 'delete':openDialog(body('Delete attempt?',`<p>This removes the saved answers, feedback and recordings for this attempt from the app. This cannot be undone.</p><div class="actions">${btn('close','Cancel','btn ghost')}${btn('remove:'+id,'Delete attempt','btn danger')}</div>`));break
@@ -619,7 +698,7 @@ async function route(a,id){
  openDialog(body('Submit your answers?',`<p>You have answered <strong>${completed()} of ${D.ids.length}</strong> questions. You can review the attempt after submitting. Answers will be locked.</p>
  <div class="actions">${btn('close','Keep practising','btn ghost')}${btn('finish','Submit & review')}</div>`));break
  case 'finish':{const data=await save(true);modal.close();results(data);break}
- case 'again':startOptions(D.skill,D.type,D.form);break
+ case 'again':if(D.extra)extraOptions(D.skill,D.type,D.form);else startOptions(D.skill,D.type,D.form);break
  case 'single':
  case 'coach':{
  if(rec||pendingClip)throw Error('Finish recording first.')

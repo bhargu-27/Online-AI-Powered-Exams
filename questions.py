@@ -37,6 +37,9 @@ def build(form):
         if t in SPEECH: q.update(prep=SPEECH[t][0],limit=SPEECH[t][1])
         if t in LENGTHS: q.update(low=LENGTHS[t][0],high=LENGTHS[t][1],seconds=LENGTHS[t][2])
         BANK[key]=q
+    if form>2:
+        from extra_forms import build_extra
+        return build_extra(form,add)
     def lines(s):
         return s.strip().splitlines()
     def choose(a,b):
@@ -259,4 +262,14 @@ Fresh vegetables are available at the weekly market.
 Please keep your ticket until the end of the journey.
 Students can borrow equipment from the front desk.
 """):add('wd',audio=s,answer=s)
-for f in [1,2]: build(f)
+FORMS={}
+for f in range(1,31):
+    start=len(BANK)
+    build(f)
+    FORMS[f]=tuple(list(BANK)[start:])
+
+import writing_sets
+WRITING=writing_sets.build(BANK,TYPES,LENGTHS)
+import drills
+EXTRA=drills.build(BANK,TYPES,SPEECH,LENGTHS)
+EXTRA[1]=WRITING
