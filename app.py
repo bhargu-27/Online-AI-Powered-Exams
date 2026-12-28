@@ -1,4 +1,5 @@
 """CorePrep: one local learner, standard library only."""
+import errno, socket
 import argparse, itertools, contextlib, json, os, re, sqlite3, time, webbrowser, secrets, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -37,13 +38,14 @@ if (ROOT/'.env').is_file():
             key,val=line.strip().split('=',1)
             if key.strip().startswith(('REVIEW_','STT_')):os.environ.setdefault(key.strip(),val.strip().strip('"').strip("'"))
 DATA=Path(os.getenv('COREPREP_DATA',Path.home()/'.coreprep'))
-def init():
+def init(recover=True):
     plan.ROOT=DATA
     DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
     with db() as c:
         c.executescript("""CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS audio(id TEXT, q TEXT, wav BLOB, PRIMARY KEY(id,q));""")
         c.execute('pragma secure_delete=on')
+        if not recover:return
         for (row,) in c.execute('select data from attempts').fetchall():
             d=json.loads(row)
             if d.get('job')=='running':
@@ -271,16 +273,45 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):self.handle_request(False)
     def do_POST(self):self.handle_request(True)
 
+class LocalServer(ThreadingHTTPServer):
+    # Prevent Windows from routing requests to either of two listeners.
+    allow_reuse_address = os.name != 'nt'
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def open_server(port=None):
+    requested=8765 if port is None else port
+    try:
+        return LocalServer(('127.0.0.1',requested),Handler),False
+    except OSError as exc:
+        if port is not None or (exc.errno!=errno.EADDRINUSE and getattr(exc,'winerror',None) not in (10048,10013)):
+            raise
+    # Let the OS choose and bind a free port in one operation.
+    return LocalServer(('127.0.0.1',0),Handler),True
+
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--port',type=int,default=8765)
+    parser.add_argument('--port',type=int,help='Require this exact port. Otherwise try 8765 first.')
     parser.add_argument('--no-browser',action='store_true')
     args=parser.parse_args()
-    init()
     try:
-        server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
+        server,fallback=open_server(args.port)
     except OSError as exc:
-        parser.exit(1,f'Could not open port {args.port}. Close any other CorePrep window or run with --port 8766. {exc}\n')
+        parser.exit(1,f'Could not start CorePrep. {exc}\n')
+    if fallback:
+        print('Port 8765 is busy. Close old exam tabs and use the new address below.',flush=True)
+    init(recover=not fallback)
+    settings=config()
+    if 'plan' not in settings:
+        server.server_close()
+        parser.exit(1,'CorePrep files are from different versions. Extract a complete, current copy into a new folder.\n')
+    print('Local speech:', 'installed' if settings['local'] else 'run feedback setup to enable')
+    print('ChatGPT sign-in:', 'available' if settings['plan']['ready'] else 'run feedback setup to enable')
     url='http://127.0.0.1:'+str(server.server_port)
     print('CorePrep is running at '+url+'\nKeep this window open. Press Ctrl+C to stop.',flush=True)
     if not args.no_browser:threading.Timer(.45,webbrowser.open,args=(url,)).start()

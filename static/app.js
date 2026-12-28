@@ -407,7 +407,7 @@ function reviewItem(q,i){
 const usage='<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a>'
 const account=()=>home.config.plan.accounts.find(a=>a.active)
 function setupHint(){
- if(home.config.legacy)return '<p class="callout">Your server is missing the new feedback settings. Close the old CorePrep terminal, launch the updated app and refresh this tab. Your saved attempts stay on this computer.</p>'
+ if(home.config.legacy)return '<p class="callout">Your server is missing the new feedback settings. Close the old CorePrep terminal and this tab. Run Start-CorePrep.bat in the updated folder and use the new tab it opens. Your saved attempts stay on this computer.</p>'
  return '<p class="callout">Close CorePrep, run <b>Setup-Feedback.bat</b> once, then restart. On Mac or Linux, follow the feedback steps in README.md.</p>'
 }
 function planOptions(){

@@ -47,7 +47,7 @@ To upgrade, close the earlier server, extract this version into a fresh folder a
 4. Run **Device check**, play the stereo check tones and allow microphone access. Speak, stop and play back your test. This test clip is temporary.
 5. Stop the app with Ctrl+C in the terminal after saving your session.
 
-On macOS or Linux, open a terminal in the extracted folder and run `python3 app.py`. On Windows, `py -3 app.py` also works. If the port is busy, add `--port 8766`. The terminal prints the address. No pip packages, JavaScript build, account or network connection are required for ordinary practice. Opening the HTML file directly bypasses the server and will not work.
+On macOS or Linux, open a terminal in the extracted folder and run `python3 app.py`. On Windows, `py -3 app.py` also works. If port 8765 is busy, the launcher chooses a free port. Close old tabs and use the new address printed in the terminal. Browser preferences and microphone permission are specific to each address. Saved recordings and results remain in the same local database. No pip packages, JavaScript build, account or network connection are required for ordinary practice. Opening the HTML file directly bypasses the server and will not work.
 
 ## Take a test
 

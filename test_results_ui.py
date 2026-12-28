@@ -57,3 +57,42 @@ class SubmittedResults(unittest.TestCase):
                 finally:
                     browser.close()
                     server.shutdown()
+
+
+class Launcher(unittest.TestCase):
+    def test_busy_default_opens_working_feedback_server(self):
+        import errno
+        import json
+        from urllib.request import build_opener, ProxyHandler
+
+        original=app.LocalServer
+        def busy(address, handler):
+            if address[1]==8765:
+                raise OSError(errno.EADDRINUSE,'busy')
+            return original(address,handler)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(app,'DATA',Path(tmp)), \
+                patch.object(plan,'ROOT',Path(tmp)), patch.object(app,'LocalServer',side_effect=busy):
+            app.init()
+            key=call('start',dict(mode='practice',skill=0,type='ra',form=1))['id']
+            clip=wav()
+            call(key+'/audio/1ra1',clip)
+            call(key+'/finish',dict(pos=0,rev=0))
+            with self.assertRaises(OSError):
+                app.open_server(8765)
+            server,fallback=app.open_server()
+            self.assertTrue(fallback)
+            app.init(recover=False)
+            with server:
+                threading.Thread(target=server.serve_forever,daemon=True).start()
+                try:
+                    url='http://127.0.0.1:'+str(server.server_port)+'/api/'
+                    opener=build_opener(ProxyHandler({}))
+                    with opener.open(url+'home',timeout=5) as res:
+                        home=json.load(res)
+                    self.assertIn('connected',home['config']['plan'])
+                    self.assertEqual(home['history'][0]['id'],key)
+                    with opener.open(url+key+'/audio/1ra1',timeout=5) as res:
+                        self.assertEqual(res.read(),clip)
+                finally:
+                    server.shutdown()
