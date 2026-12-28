@@ -152,7 +152,7 @@ function mocks(){
  ${result?btn('open:'+result.id,'Review','link'):''}</div></div>`).join('')||'<p class="muted">No tests in this group yet.</p>'}</div>${footer}`
 }
 function voiceHelp(){
- return '<p class="callout">Tests 03–30 and extra speaking and listening sets use offline voices. Close the server, run <b>Setup-Mock-Voices.bat</b> once, then restart CorePrep. On Mac or Linux, see README.md. Reading and writing work without voice setup.</p>'
+ return '<p class="callout">Some offline recordings are missing. Download the full update, keep the ZIP files inside <b>voicepacks</b> intact and restart CorePrep.</p>'
 }
 function checkVoices(){
  const needed=+$('#set').value>2&&!home.mockVoices&&(setup.mode==='mock'||setup.skill===3||(setup.skill===0&&!['ra','di'].includes(setup.type)))

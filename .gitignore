@@ -36,3 +36,4 @@ venv/
 Thumbs.db
 chatgpt-session.json
 .session-*
+!voicepacks/*.zip

@@ -41,7 +41,7 @@ class CorePrepTests(unittest.TestCase):
                     if form<=2:
                         self.assertGreater((app.STATIC/q['clip'][1:]).stat().st_size,7000)
                     else:
-                        self.assertEqual(q['clip'],'/prompts/'+k+'.wav')
+                        self.assertEqual(q['clip'],'/prompts/'+k+'.mp3')
                 if 'answer' in original:
                     answers[k]=original['answer']
                     if q['type']=='rw':
@@ -148,7 +148,7 @@ class CorePrepTests(unittest.TestCase):
         self.assertEqual(len({app.VOICES[k]['name'] for k in app.OFFLINE_MP3}),12)
         self.assertEqual(len({app.VOICES[k]['accent'] for k in app.OFFLINE_MP3}),7)
         self.assertNotIn('accents',call('home'))
-        for f in (1,2):
+        for f in (1,2,3,30):
             for mode,skill in (('mock',None),('practice',0),('practice',3)):
                 session=call('start',dict(mode=mode,form=f,skill=skill))
                 expected=[k for k,q in BANK.items() if k in FORMS[f] and (skill is None or skill==q['skill'])]
@@ -156,13 +156,41 @@ class CorePrepTests(unittest.TestCase):
                 self.assertEqual([q['type'] for q in session['quiz']],[BANK[k]['type'] for k in expected])
                 for q in session['quiz']:
                     self.assertFalse({'accent','speaker','voice_id'}&set(q))
-                    if 'clip' in q:self.assertEqual(q['clip'],'/audio/'+q['id']+'.mp3')
+                    if 'clip' in q:self.assertEqual(q['clip'],('/audio/' if f<=2 else '/prompts/')+q['id']+'.mp3')
                 self.assertEqual(session['quiz'],call(session['id'])['quiz'])
                 result=call(session['id']+'/finish',dict(pos=0,rev=0))
                 for q in result['quiz']:
                     if 'clip' in q:
                         self.assertEqual(q['speaker'],app.VOICES[q['id']]['name'])
                         self.assertEqual(q['accent'],app.VOICES[q['id']]['accent'])
+
+    def test_packed_prompts(self):
+        self.assertTrue(call('home')['mockVoices'])
+        self.assertEqual(len(app.PACKED),1310)
+        self.assertEqual(len({v['voice_id'] for v in app.VOICES.values()}),33)
+        for k,location in app.PACKED.items():
+            self.assertEqual(location[1],app.prompt_audio.member(k,BANK[k]['audio']))
+            data=app.prompt_audio.read(location)
+            self.assertGreater(len(data),4000)
+            self.assertTrue(data.startswith(b'ID3'))
+        for f in range(3,31):
+            speakers=[app.VOICES[k] for k in FORMS[f] if k in app.VOICES]
+            self.assertEqual(len({v['accent'] for v in speakers}),7)
+            self.assertEqual(len({v['voice_id'] for v in speakers}),21)
+        for f in range(1,31):
+            keys=[k for skill in (0,3) for k in app.EXTRA[skill][f]['ids'] if k in app.PACKED]
+            self.assertEqual(len(keys),11)
+            self.assertEqual(len({app.VOICES[k]['voice_id'] for k in keys}),11)
+            self.assertEqual(len({app.VOICES[k]['accent'] for k in keys}),7)
+
+    def test_legacy_mock_replay(self):
+        session=app.new(dict(mode='mock',form=3))
+        session.update(voice_edition=2,finished=1,marks={})
+        quiz=app.detail(session)['quiz']
+        for q in quiz:
+            if 'clip' in q:
+                self.assertNotIn('speaker',q)
+                self.assertEqual(q['clip'],'/prompts/'+q['id']+'.mp3')
 
     def test_preexisting_attempt_keeps_order(self):
         session=app.new(dict(mode='mock',form=1))

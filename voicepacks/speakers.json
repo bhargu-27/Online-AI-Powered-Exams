@@ -1,0 +1,450 @@
+{
+  "01": {
+    "name": "Joelle",
+    "voice_id": "dff185982cf84b91a246dace28badb71",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "02": {
+    "name": "Joelle",
+    "voice_id": "dff185982cf84b91a246dace28badb71",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "03": {
+    "name": "Juan",
+    "voice_id": "2469fb23114e44a8b1074bb95a98d927",
+    "locale": "en-CA",
+    "gender": "male",
+    "accent": "Canadian"
+  },
+  "04": {
+    "name": "Pippa",
+    "voice_id": "06b68c4dbb544935b9af984e80efa4fb",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "05": {
+    "name": "Wade",
+    "voice_id": "a3a4aa242aaf431ea8ec2c4b3bb332fa",
+    "locale": "en-US",
+    "gender": "male",
+    "accent": "American"
+  },
+  "06": {
+    "name": "Cassidy",
+    "voice_id": "95d52e056b7b495dab8f090b44fa2ec4",
+    "locale": "en-US",
+    "gender": "female",
+    "accent": "American"
+  },
+  "07": {
+    "name": "Hershel",
+    "voice_id": "08dd93144fd74effb732d209d030078c",
+    "locale": "en-US",
+    "gender": "male",
+    "accent": "American"
+  },
+  "08": {
+    "name": "Prudence",
+    "voice_id": "f264d09b4320461b9873abbe9283b505",
+    "locale": "en-GB",
+    "gender": "female",
+    "accent": "British"
+  },
+  "09": {
+    "name": "Lewis",
+    "voice_id": "80b17a1be1594e578b92c0ddf4a37fc8",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "British"
+  },
+  "10": {
+    "name": "Jolyon",
+    "voice_id": "3a9207e83f88414699ef99a007c4c550",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "British"
+  },
+  "11": {
+    "name": "Cian",
+    "voice_id": "a0321c4213d842e99c1f4d31b5006a47",
+    "locale": "en-IE",
+    "gender": "male",
+    "accent": "Irish"
+  },
+  "12": {
+    "name": "Orlaith",
+    "voice_id": "314e57d116b64159b40907ddaea4015e",
+    "locale": "en-IE",
+    "gender": "female",
+    "accent": "Irish"
+  },
+  "13": {
+    "name": "Ebba",
+    "voice_id": "cb332fa2701b4b9b81545886f56ae6ae",
+    "locale": "en-IE",
+    "gender": "female",
+    "accent": "Irish"
+  },
+  "14": {
+    "name": "Priti",
+    "voice_id": "da9659970e9d4250be76c3f628565bc7",
+    "locale": "en-IN",
+    "gender": "female",
+    "accent": "Indian"
+  },
+  "15": {
+    "name": "Devansh",
+    "voice_id": "129cbbad06554f28a7351d192221cb1e",
+    "locale": "en-IN",
+    "gender": "male",
+    "accent": "Indian"
+  },
+  "16": {
+    "name": "Neha",
+    "voice_id": "e6627d0b5b114c208d4e531fc006c8bf",
+    "locale": "en-IN",
+    "gender": "female",
+    "accent": "Indian"
+  },
+  "17": {
+    "name": "Braith",
+    "voice_id": "9252544abbc04ed48ecb2e7394cdf5f3",
+    "locale": "en-AU",
+    "gender": "male",
+    "accent": "Australian"
+  },
+  "18": {
+    "name": "Leanne",
+    "voice_id": "31001ed1e3e54c79a88458cb03ca123a",
+    "locale": "en-AU",
+    "gender": "female",
+    "accent": "Australian"
+  },
+  "19": {
+    "name": "Neville",
+    "voice_id": "96b762a3f37e44a78f3faf4d3490f96a",
+    "locale": "en-AU",
+    "gender": "male",
+    "accent": "Australian"
+  },
+  "20": {
+    "name": "Brodie",
+    "voice_id": "c30ecab014cb4a8d816d07f6b2b625c8",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "Scottish"
+  },
+  "21": {
+    "name": "Morven",
+    "voice_id": "707bf8ae1794471f9126e12310a16dff",
+    "locale": "en-GB",
+    "gender": "female",
+    "accent": "Scottish"
+  },
+  "22": {
+    "name": "Craig",
+    "voice_id": "5b041e2f0b2a446c9e8e1a08f26de235",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "Scottish"
+  },
+  "23": {
+    "name": "Joelle",
+    "voice_id": "dff185982cf84b91a246dace28badb71",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "24": {
+    "name": "Juan",
+    "voice_id": "2469fb23114e44a8b1074bb95a98d927",
+    "locale": "en-CA",
+    "gender": "male",
+    "accent": "Canadian"
+  },
+  "25": {
+    "name": "Pippa",
+    "voice_id": "06b68c4dbb544935b9af984e80efa4fb",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "26": {
+    "name": "Wade",
+    "voice_id": "a3a4aa242aaf431ea8ec2c4b3bb332fa",
+    "locale": "en-US",
+    "gender": "male",
+    "accent": "American"
+  },
+  "27": {
+    "name": "Cassidy",
+    "voice_id": "95d52e056b7b495dab8f090b44fa2ec4",
+    "locale": "en-US",
+    "gender": "female",
+    "accent": "American"
+  },
+  "28": {
+    "name": "Hershel",
+    "voice_id": "08dd93144fd74effb732d209d030078c",
+    "locale": "en-US",
+    "gender": "male",
+    "accent": "American"
+  },
+  "29": {
+    "name": "Prudence",
+    "voice_id": "f264d09b4320461b9873abbe9283b505",
+    "locale": "en-GB",
+    "gender": "female",
+    "accent": "British"
+  },
+  "30": {
+    "name": "Lewis",
+    "voice_id": "80b17a1be1594e578b92c0ddf4a37fc8",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "British"
+  },
+  "31": {
+    "name": "Jolyon",
+    "voice_id": "3a9207e83f88414699ef99a007c4c550",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "British"
+  },
+  "32": {
+    "name": "Cian",
+    "voice_id": "a0321c4213d842e99c1f4d31b5006a47",
+    "locale": "en-IE",
+    "gender": "male",
+    "accent": "Irish"
+  },
+  "33": {
+    "name": "Orlaith",
+    "voice_id": "314e57d116b64159b40907ddaea4015e",
+    "locale": "en-IE",
+    "gender": "female",
+    "accent": "Irish"
+  },
+  "34": {
+    "name": "Ebba",
+    "voice_id": "cb332fa2701b4b9b81545886f56ae6ae",
+    "locale": "en-IE",
+    "gender": "female",
+    "accent": "Irish"
+  },
+  "35": {
+    "name": "Priti",
+    "voice_id": "da9659970e9d4250be76c3f628565bc7",
+    "locale": "en-IN",
+    "gender": "female",
+    "accent": "Indian"
+  },
+  "36": {
+    "name": "Devansh",
+    "voice_id": "129cbbad06554f28a7351d192221cb1e",
+    "locale": "en-IN",
+    "gender": "male",
+    "accent": "Indian"
+  },
+  "37": {
+    "name": "Neha",
+    "voice_id": "e6627d0b5b114c208d4e531fc006c8bf",
+    "locale": "en-IN",
+    "gender": "female",
+    "accent": "Indian"
+  },
+  "38": {
+    "name": "Braith",
+    "voice_id": "9252544abbc04ed48ecb2e7394cdf5f3",
+    "locale": "en-AU",
+    "gender": "male",
+    "accent": "Australian"
+  },
+  "39": {
+    "name": "Leanne",
+    "voice_id": "31001ed1e3e54c79a88458cb03ca123a",
+    "locale": "en-AU",
+    "gender": "female",
+    "accent": "Australian"
+  },
+  "40": {
+    "name": "Neville",
+    "voice_id": "96b762a3f37e44a78f3faf4d3490f96a",
+    "locale": "en-AU",
+    "gender": "male",
+    "accent": "Australian"
+  },
+  "41": {
+    "name": "Brodie",
+    "voice_id": "c30ecab014cb4a8d816d07f6b2b625c8",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "Scottish"
+  },
+  "42": {
+    "name": "Morven",
+    "voice_id": "707bf8ae1794471f9126e12310a16dff",
+    "locale": "en-GB",
+    "gender": "female",
+    "accent": "Scottish"
+  },
+  "43": {
+    "name": "Craig",
+    "voice_id": "5b041e2f0b2a446c9e8e1a08f26de235",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "Scottish"
+  },
+  "44": {
+    "name": "Joelle",
+    "voice_id": "dff185982cf84b91a246dace28badb71",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "45": {
+    "name": "Juan",
+    "voice_id": "2469fb23114e44a8b1074bb95a98d927",
+    "locale": "en-CA",
+    "gender": "male",
+    "accent": "Canadian"
+  },
+  "46": {
+    "name": "Pippa",
+    "voice_id": "06b68c4dbb544935b9af984e80efa4fb",
+    "locale": "en-CA",
+    "gender": "female",
+    "accent": "Canadian"
+  },
+  "47": {
+    "name": "Wade",
+    "voice_id": "a3a4aa242aaf431ea8ec2c4b3bb332fa",
+    "locale": "en-US",
+    "gender": "male",
+    "accent": "American"
+  },
+  "48": {
+    "name": "Cassidy",
+    "voice_id": "95d52e056b7b495dab8f090b44fa2ec4",
+    "locale": "en-US",
+    "gender": "female",
+    "accent": "American"
+  },
+  "49": {
+    "name": "Hershel",
+    "voice_id": "08dd93144fd74effb732d209d030078c",
+    "locale": "en-US",
+    "gender": "male",
+    "accent": "American"
+  },
+  "50": {
+    "name": "Prudence",
+    "voice_id": "f264d09b4320461b9873abbe9283b505",
+    "locale": "en-GB",
+    "gender": "female",
+    "accent": "British"
+  },
+  "51": {
+    "name": "Lewis",
+    "voice_id": "80b17a1be1594e578b92c0ddf4a37fc8",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "British"
+  },
+  "52": {
+    "name": "Jolyon",
+    "voice_id": "3a9207e83f88414699ef99a007c4c550",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "British"
+  },
+  "53": {
+    "name": "Cian",
+    "voice_id": "a0321c4213d842e99c1f4d31b5006a47",
+    "locale": "en-IE",
+    "gender": "male",
+    "accent": "Irish"
+  },
+  "54": {
+    "name": "Orlaith",
+    "voice_id": "314e57d116b64159b40907ddaea4015e",
+    "locale": "en-IE",
+    "gender": "female",
+    "accent": "Irish"
+  },
+  "55": {
+    "name": "Ebba",
+    "voice_id": "cb332fa2701b4b9b81545886f56ae6ae",
+    "locale": "en-IE",
+    "gender": "female",
+    "accent": "Irish"
+  },
+  "56": {
+    "name": "Priti",
+    "voice_id": "da9659970e9d4250be76c3f628565bc7",
+    "locale": "en-IN",
+    "gender": "female",
+    "accent": "Indian"
+  },
+  "57": {
+    "name": "Devansh",
+    "voice_id": "129cbbad06554f28a7351d192221cb1e",
+    "locale": "en-IN",
+    "gender": "male",
+    "accent": "Indian"
+  },
+  "58": {
+    "name": "Neha",
+    "voice_id": "e6627d0b5b114c208d4e531fc006c8bf",
+    "locale": "en-IN",
+    "gender": "female",
+    "accent": "Indian"
+  },
+  "59": {
+    "name": "Braith",
+    "voice_id": "9252544abbc04ed48ecb2e7394cdf5f3",
+    "locale": "en-AU",
+    "gender": "male",
+    "accent": "Australian"
+  },
+  "60": {
+    "name": "Leanne",
+    "voice_id": "31001ed1e3e54c79a88458cb03ca123a",
+    "locale": "en-AU",
+    "gender": "female",
+    "accent": "Australian"
+  },
+  "61": {
+    "name": "Neville",
+    "voice_id": "96b762a3f37e44a78f3faf4d3490f96a",
+    "locale": "en-AU",
+    "gender": "male",
+    "accent": "Australian"
+  },
+  "62": {
+    "name": "Brodie",
+    "voice_id": "c30ecab014cb4a8d816d07f6b2b625c8",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "Scottish"
+  },
+  "63": {
+    "name": "Morven",
+    "voice_id": "707bf8ae1794471f9126e12310a16dff",
+    "locale": "en-GB",
+    "gender": "female",
+    "accent": "Scottish"
+  },
+  "64": {
+    "name": "Craig",
+    "voice_id": "5b041e2f0b2a446c9e8e1a08f26de235",
+    "locale": "en-GB",
+    "gender": "male",
+    "accent": "Scottish"
+  }
+}

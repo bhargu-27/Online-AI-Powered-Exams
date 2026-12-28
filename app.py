@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qsl
 import plan, assessment
 from questions import BANK,TYPES,SKILLS,MINUTES,FORMS,EXTRA
-import mock_audio
+import prompt_audio, zipfile
 from review import config,inspect_audio,assess,nonempty,coach
 
 ROOT=Path(__file__).resolve().parent
@@ -15,7 +15,9 @@ VOICE_DATA=json.loads((ROOT/'voices.json').read_text(encoding='utf8'))
 VOICES={k:VOICE_DATA['speakers'][v] for k,v in VOICE_DATA['map'].items()}
 
 OFFLINE_MP3=set(VOICES)
-VOICES.update({k:mock_audio.speaker(k) for k,q in BANK.items() if 'audio' in q and k not in VOICES})
+PACKED,PACK_SPEAKERS=prompt_audio.catalogue(BANK)
+VOICES.update(PACK_SPEAKERS)
+AUDIO_READY=all(k in VOICES for k,q in BANK.items() if 'audio' in q)
 
 def mix_prompts(ids):
     # Reorder prompts, never pair a recording with a different question.
@@ -25,7 +27,7 @@ def mix_prompts(ids):
     previous=None
     for _,group in itertools.groupby(ids,key=lambda k:BANK[k]['type']):
         block=list(group)
-        if block[0] in VOICES:
+        if all(k in VOICES for k in block):
             while block:
                 choices=[k for k in block if VOICES[k]['accent']!=previous] or block
                 k=rng.choice(choices)
@@ -91,8 +93,10 @@ def detail(d):
     for k in d['ids']:
         q=BANK[k].copy()
         if 'audio' in q:
-            q['clip']='/audio/'+k+'.mp3' if k in OFFLINE_MP3 else '/prompts/'+k+'.wav'
-            if d['finished'] and d.get('voice_edition')==2:
+            q['clip']='/audio/'+k+'.mp3' if k in OFFLINE_MP3 else '/prompts/'+k+'.mp3'
+            # Old Kokoro attempts have a replacement clip, not the original speaker.
+            edition=d.get('voice_edition')
+            if d['finished'] and k in VOICES and (edition==3 or (k in OFFLINE_MP3 and edition==2)):
                 q.update(speaker=VOICES[k]['name'],accent=VOICES[k]['accent'])
         if not d['finished']:
             for field in ('ref','answer','audio'):q.pop(field,None)
@@ -110,7 +114,7 @@ def new(opts):
     if extra:name=f"{SKILLS[skill]} {form:02} · "+(TYPES[t][1] if t else EXTRA[skill][form]['title'])
     pool=EXTRA[skill][form]['ids'] if extra else FORMS[form]
     ids=[k for k in pool if (skill is None or skill==BANK[k]['skill']) and (not t or t==BANK[k]['type'])]
-    return dict(id=secrets.token_hex(12),name=name,mode=mode,form=form,skill=skill,type=t,extra=extra,ids=mix_prompts(ids),voice_edition=2,
+    return dict(id=secrets.token_hex(12),name=name,mode=mode,form=form,skill=skill,type=t,extra=extra,ids=mix_prompts(ids),voice_edition=3,
                 timed=bool(mode=='mock' or opts.get('timed')),created=int(time.time()*1000),finished=0,
                 answers={},pos=0,played=[],elapsed=0,spent={},job='',ai={},rev=0)
 
@@ -167,7 +171,7 @@ def api(path,post,body):
             history=[summary(json.loads(r[0])) for r in c.execute('select data from attempts')]
             types=[{'key':t,'skill':s,'name':n,'guide':g,'count':sum(BANK[k]['type']==t for k in FORMS[1])} for t,(s,n,g) in TYPES.items()]
             return dict(history=sorted(history,key=lambda a:a['finished'] or a['created'],reverse=True),types=types,
-                        skills=SKILLS,minutes=MINUTES,config=config(),forms=list(FORMS),extras=[[x['title'] for x in EXTRA[i].values()] for i in range(4)],mockVoices=mock_audio.available())
+                        skills=SKILLS,minutes=MINUTES,config=config(),forms=list(FORMS),extras=[[x['title'] for x in EXTRA[i].values()] for i in range(4)],mockVoices=AUDIO_READY)
         if path=='/api/start' and post:
             d=new(data());store(c,d);return detail(d)
         match=re.fullmatch(r'/api/([0-9a-f]{24})(?:/(save|finish|delete|review|audio)(?:/([0-9a-z]+))?)?',path)
@@ -255,11 +259,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             if not post and path.startswith('/prompts/'):
-                match=re.fullmatch(r'/prompts/([a-z0-9]+)\.wav',path)
+                match=re.fullmatch(r'/prompts/([a-z0-9]+)\.mp3',path)
                 k=match[1] if match else ''
-                if k not in VOICES or k in OFFLINE_MP3:raise Error('Unknown recording',404)
-                if not mock_audio.available():raise Error('Run Setup-Mock-Voices.bat and restart CorePrep.',503)
-                return self.send(200,mock_audio.prompt(BANK[k]),'audio/wav')
+                if k not in PACKED:raise Error('Unknown recording',404)
+                try:
+                    data=prompt_audio.read(PACKED[k])
+                except (OSError,KeyError,zipfile.BadZipFile):
+                    raise Error('Restore the voicepacks folder and restart CorePrep.',503)
+                return self.send(200,data,'audio/mpeg')
             if path.startswith('/api/'):
                 if post:
                     if self.headers.get('X-CorePrep')!='1':raise Error('App request required.',403)
